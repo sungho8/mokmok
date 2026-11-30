@@ -1,0 +1,114 @@
+import 'package:flutter/material.dart';
+
+import '../theme.dart';
+
+/// 모바일 세로 화면 기준. 데스크톱 브라우저에서는 가운데 430px 폭으로.
+class PhoneFrame extends StatelessWidget {
+  const PhoneFrame({super.key, required this.child});
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return ColoredBox(
+      color: C.bg,
+      child: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 430),
+            child: child,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class BigButton extends StatelessWidget {
+  const BigButton({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.primary = true,
+    this.dark = false,
+    this.height = 56,
+    this.icon,
+  });
+
+  final String label;
+  final VoidCallback? onTap;
+  final bool primary;
+  final bool dark;
+  final double height;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final bg = dark ? C.text : (primary ? C.primary : C.surface);
+    final fg = dark ? Colors.white : (primary ? C.onPrimary : C.text);
+    return SizedBox(
+      height: height,
+      width: double.infinity,
+      child: Material(
+        color: bg,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Center(
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (icon != null) ...[
+                  Icon(icon, size: 20, color: fg),
+                  const SizedBox(width: 8),
+                ],
+                Text(label, style: ts(17, w: FontWeight.w800, c: fg)),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class Pill extends StatelessWidget {
+  const Pill(this.text,
+      {super.key, this.bg = C.surface, this.fg = C.text, this.size = 13});
+  final String text;
+  final Color bg;
+  final Color fg;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration:
+          BoxDecoration(color: bg, borderRadius: BorderRadius.circular(999)),
+      child: Text(text, style: ts(size, c: fg)),
+    );
+  }
+}
+
+/// 위로 살짝 튀어오르며 나타나는 효과.
+class PopIn extends StatelessWidget {
+  const PopIn({super.key, required this.child, this.delayMs = 0, this.from = 0.6});
+  final Widget child;
+  final int delayMs;
+  final double from;
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: Duration(milliseconds: 380 + delayMs),
+      curve: Interval(delayMs / (380 + delayMs), 1, curve: Curves.easeOutBack),
+      builder: (context, t, child) => Opacity(
+        opacity: t.clamp(0.0, 1.0),
+        child: Transform.scale(scale: from + (1 - from) * t, child: child),
+      ),
+      child: child,
+    );
+  }
+}

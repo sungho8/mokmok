@@ -1,0 +1,12 @@
+{
+  "name": "목목",
+  "short_name": "목목",
+  "start_url": ".",
+  "display": "standalone",
+  "background_color": "#FFFFFF",
+  "theme_color": "#34D399",
+  "description": "오목 퍼즐 로그라이크 프로토타입",
+  "orientation": "portrait-primary",
+  "prefer_related_applications": false,
+  "icons": []
+}

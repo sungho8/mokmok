@@ -1,0 +1,52 @@
+import 'package:shared_preferences/shared_preferences.dart';
+
+import '../core/stones.dart';
+
+/// 런 사이에 남는 기록 (급수, 최고 기록, 해금).
+class Progress {
+  Progress._(this._prefs);
+  final SharedPreferences? _prefs;
+
+  int rank = 18;
+  int bestStage = 0;
+  int bestScore = 0;
+  int runsFinished = 0;
+  int runsCleared = 0;
+
+  static Future<Progress> load() async {
+    SharedPreferences? prefs;
+    try {
+      prefs = await SharedPreferences.getInstance();
+    } catch (_) {
+      prefs = null; // 저장소를 못 쓰는 환경이면 메모리로만 진행
+    }
+    final p = Progress._(prefs);
+    p.rank = prefs?.getInt('rank') ?? 18;
+    p.bestStage = prefs?.getInt('bestStage') ?? 0;
+    p.bestScore = prefs?.getInt('bestScore') ?? 0;
+    p.runsFinished = prefs?.getInt('runsFinished') ?? 0;
+    p.runsCleared = prefs?.getInt('runsCleared') ?? 0;
+    return p;
+  }
+
+  int get unlockedCount => runsFinished.clamp(0, unlockOrder.length);
+
+  List<StoneKind> get pool =>
+      [...starterPool, ...unlockOrder.take(unlockedCount)];
+
+  int get totalStoneKinds => starterPool.length + unlockOrder.length;
+
+  /// 다음 해금될 돌 (없으면 null).
+  StoneKind? get nextUnlock =>
+      unlockedCount < unlockOrder.length ? unlockOrder[unlockedCount] : null;
+
+  Future<void> save() async {
+    final p = _prefs;
+    if (p == null) return;
+    await p.setInt('rank', rank);
+    await p.setInt('bestStage', bestStage);
+    await p.setInt('bestScore', bestScore);
+    await p.setInt('runsFinished', runsFinished);
+    await p.setInt('runsCleared', runsCleared);
+  }
+}
