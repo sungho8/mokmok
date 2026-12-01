@@ -555,12 +555,14 @@ class _BeamPainter extends CustomPainter {
             a,
             b,
             Paint()
-              ..color =
-                  goldShimmer(t * 2, s: 0.8).withValues(alpha: 0.55 + 0.3 * pulse)
+              ..color = goldShimmer(t * 2, s: 0.8)
+                  .withValues(alpha: 0.55 + 0.3 * pulse)
               ..strokeWidth = s * 1.05 * boost
               ..strokeCap = cap
               ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.3));
-        final colors = [for (var k = 0; k < 7; k++) goldShimmer(t * 1.5 + k / 6)];
+        final colors = [
+          for (var k = 0; k < 7; k++) goldShimmer(t * 1.5 + k / 6)
+        ];
         canvas.drawLine(
             a,
             b,

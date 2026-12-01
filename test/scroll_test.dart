@@ -79,6 +79,9 @@ void main() {
       await reach(t, find.text('선택').last);
     });
 
+    // 끝 패널의 큰 버튼: 통과면 다음 스테이지, 실패면 다시 하기.
+    String mainButton(bool fail) => fail ? '바로 다시 하기' : '스테이지 2 도전';
+
     for (final fail in [false, true]) {
       testWidgets('정산 ${fail ? '실패' : '통과'} $tag', (t) async {
         await pumpApp(t, size, (c) => c.demoSettlement(fail: fail));
@@ -87,8 +90,19 @@ void main() {
         for (var i = 0; i < 40; i++) {
           await t.pump(const Duration(milliseconds: 100));
         }
-        await reach(t, find.text('다음'));
+        await reach(t, find.textContaining('해금'));
+        await reach(t, find.text(mainButton(fail)));
+        await reach(t, find.text('홈으로'));
         await reach(t, find.text('정산 다시 보기'));
+        // 데모 판은 진행도를 바꾸지 않는다.
+        expect(c.progress.runsFinished, 0);
+        expect(c.progress.maxCleared, 0);
+
+        // 큰 버튼 → 다음(또는 같은) 스테이지 소개로 바로 간다.
+        await t.tap(find.text(mainButton(fail)).first);
+        await t.pump(const Duration(milliseconds: 500));
+        expect(c.screen, Screen.intro);
+        expect(c.run!.stageIndex, fail ? 0 : 1);
       });
     }
 
@@ -104,7 +118,7 @@ void main() {
         }
 
         var negative = false;
-        for (var i = 0; i < 2000 && find.text('다음').evaluate().isEmpty; i++) {
+        for (var i = 0; i < 2000 && find.text('홈으로').evaluate().isEmpty; i++) {
           await t.pump(const Duration(milliseconds: 50));
           for (final s in [
             '라이벌 감점',
@@ -124,7 +138,7 @@ void main() {
         for (var i = 0; i < 40; i++) {
           await t.pump(const Duration(milliseconds: 100));
         }
-        expect(find.text('다음'), findsWidgets);
+        expect(find.text(mainButton(fail)), findsWidgets);
         expect(seen.indexOf('라이벌 감점'), 0);
         expect(seen.indexOf('라이벌 감점'), lessThan(seen.indexOf('Ouch!')));
         expect(negative, isTrue, reason: '감점이 먼저라 합계가 0 아래로 내려가야 함');
@@ -132,13 +146,5 @@ void main() {
         await reach(t, find.text('정산 다시 보기'));
       });
     }
-
-    testWidgets('결과 $tag', (t) async {
-      await pumpApp(t, size, (c) {
-        c.demoSettlement(fail: false);
-        c.afterSettlement();
-      });
-      await reach(t, find.text('홈으로'));
-    });
   }
 }

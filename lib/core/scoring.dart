@@ -188,11 +188,13 @@ class Scorer {
     }
 
     if (relics.contains(Relic.purist) && n != 5) {
-      return LineResult(line: line, base: 0, add: 0, mult: 1, tags: [
-        '오목 순혈'
-      ], parts: const [
-        Part('오목 순혈', PartKind.mult, 0, relic: Relic.purist)
-      ]);
+      return LineResult(
+          line: line,
+          base: 0,
+          add: 0,
+          mult: 1,
+          tags: ['오목 순혈'],
+          parts: const [Part('오목 순혈', PartKind.mult, 0, relic: Relic.purist)]);
     }
 
     var base = baseFor(n);
@@ -348,7 +350,8 @@ class Scorer {
     if (has(Relic.horizontal) && dir == 0) {
       plus('가로 본능', 3, relic: Relic.horizontal);
     }
-    if (has(Relic.vertical) && dir == 1) plus('세로 본능', 3, relic: Relic.vertical);
+    if (has(Relic.vertical) && dir == 1)
+      plus('세로 본능', 3, relic: Relic.vertical);
     if (has(Relic.longBreath) && n >= 4) {
       plus('긴 호흡', 4, relic: Relic.longBreath);
     }
@@ -397,8 +400,7 @@ class Scorer {
 
     final ends = endsOf(b, l);
     bool endIs(StoneKind k) => ends.any((e) =>
-        b.at(e.$1, e.$2) == Cell.mine &&
-        b.kinds[b.index(e.$1, e.$2)] == k);
+        b.at(e.$1, e.$2) == Cell.mine && b.kinds[b.index(e.$1, e.$2)] == k);
     if (endIs(StoneKind.shield)) return zero('방패돌');
     final cursed = l.cells.any((i) {
       final x = b.xOf(i), y = b.yOf(i);
@@ -419,7 +421,9 @@ class Scorer {
           base: baseFor(n) ~/ 2,
           add: 0,
           mult: 1,
-          tags: const ['가지치기'],
+          tags: const [
+            '가지치기'
+          ],
           parts: const [
             Part('가지치기', PartKind.base, 2, relic: Relic.prune, text: '÷2')
           ]);
@@ -467,8 +471,8 @@ class Scorer {
     final counters =
         b.cellsOf(StoneKind.counter).where((i) => b.tags[i] == 1).length;
     if (counters > 0) {
-      bonuses.add(Bonus('반격돌 · 라이벌 4목 막음 $counters번', '$counters × 10',
-          counters * 10));
+      bonuses.add(
+          Bonus('반격돌 · 라이벌 4목 막음 $counters번', '$counters × 10', counters * 10));
     }
     var stolen = 0;
     for (final l in rivalLines) {
@@ -481,8 +485,8 @@ class Scorer {
     final greedy =
         b.cellsOf(StoneKind.greed).where((i) => !dirsOf.containsKey(i)).length;
     if (greedy > 0) {
-      bonuses.add(Bonus('탐욕돌 · 줄에 못 낀 돌 $greedy개', '$greedy × −15',
-          -15 * greedy));
+      bonuses
+          .add(Bonus('탐욕돌 · 줄에 못 낀 돌 $greedy개', '$greedy × −15', -15 * greedy));
     }
 
     // ── 유물 보너스 ──
@@ -526,8 +530,8 @@ class Scorer {
       final mineCount = b.cells.where((c) => c == Cell.mine).length;
       final need = (b.playableCount * 0.6).ceil();
       if (mineCount >= need) {
-        bonuses.add(Bonus('정복 · 내 돌 $mineCount / ${b.playableCount}칸', '+40',
-            40,
+        bonuses.add(Bonus(
+            '정복 · 내 돌 $mineCount / ${b.playableCount}칸', '+40', 40,
             relic: Relic.conquest));
       }
     }

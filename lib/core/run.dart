@@ -150,7 +150,8 @@ class StageState {
   bool get inMultiPlacement => pending > 0;
 
   /// 지금 두려는 돌 (연속 두기 중이면 기본돌).
-  StoneKind get kindToPlace => inMultiPlacement ? StoneKind.basic : selectedKind;
+  StoneKind get kindToPlace =>
+      inMultiPlacement ? StoneKind.basic : selectedKind;
 }
 
 /// 한 판(스테이지 하나)의 진행. 유물은 이 판 안에서만 유지된다.
@@ -436,7 +437,8 @@ class RunState {
       s.placing = null;
       if (s.locked) {
         s.shopAge = [
-          for (var k = 0; k < shopSize; k++) k == s.selected ? 0 : s.shopAge[k] + 1
+          for (var k = 0; k < shopSize; k++)
+            k == s.selected ? 0 : s.shopAge[k] + 1
         ];
         s.shop = List.of(s.shop)..[s.selected] = drawStone();
       } else {

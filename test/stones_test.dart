@@ -103,7 +103,9 @@ void main() {
     });
 
     test('무지개돌: 줄 안 특수 돌 종류 1개당 +3', () {
-      final b = make(['MMM'], {
+      final b = make([
+        'MMM'
+      ], {
         (0, 0): StoneKind.rainbow,
         (1, 0): StoneKind.cluster,
       });
@@ -112,7 +114,9 @@ void main() {
     });
 
     test('완벽오목돌: 5목 전부 특수 돌이면 ×10', () {
-      final b = make(['MMMMM'], {
+      final b = make([
+        'MMMMM'
+      ], {
         (0, 0): StoneKind.perfect,
         (1, 0): StoneKind.decoy,
         (2, 0): StoneKind.decoy,
@@ -254,7 +258,9 @@ void main() {
     });
 
     test('황금 비율: 배율이 둘 이상 붙은 줄 ×2', () {
-      final b = make(['MMM'], {
+      final b = make([
+        'MMM'
+      ], {
         (0, 0): StoneKind.mult,
         (1, 0): StoneKind.lonely,
       });
