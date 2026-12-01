@@ -11,7 +11,7 @@ import 'core/stones.dart';
 import 'services/sfx.dart';
 import 'services/storage.dart';
 
-enum Screen { home, intro, game, settlement, result }
+enum Screen { home, intro, game, settlement }
 
 /// 화면 흐름과 게임 진행을 묶는 컨트롤러.
 /// 스테이지 하나 = 한 판. 유물은 판 안에서 5수마다 고르고 판이 끝나면 사라진다.
@@ -67,6 +67,8 @@ class GameController extends ChangeNotifier {
       bestLine = max(bestLine, l.total);
       if (l.line.length == 5) fives++;
     }
+    // 가짜 판이라 진행도는 저장하지 않는다 (끝 패널 표시용 값만 계산).
+    _commitResult(save: false);
     screen = Screen.settlement;
   }
 
@@ -92,8 +94,7 @@ class GameController extends ChangeNotifier {
   RoundResult? result;
   bool lastPassed = false;
 
-  // 결과 화면용
-  int? endShortfall;
+  // 정산 끝 패널용 (정산이 시작될 때 정해짐)
   List<StoneKind> newlyUnlocked = const [];
   bool stageUnlocked = false;
   bool rankedUp = false;
@@ -293,15 +294,17 @@ class GameController extends ChangeNotifier {
       if (l.line.length == 5) fives++;
     }
     busy = false;
+    _commitResult();
     screen = Screen.settlement;
     notifyListeners();
   }
 
-  void afterSettlement() {
-    final p = progress;
+  /// 판 결과를 진행도에 반영한다. 정산 연출 전에 저장해서
+  /// 정산 도중 앱을 꺼도 클리어·해금이 남는다. 끝 패널은 이 값을 보여준다.
+  void _commitResult({bool save = true}) {
+    final p = save ? progress : progress.copy();
     final r = run!;
     final before = p.unlockedCount;
-    endShortfall = lastPassed ? null : stage!.target - result!.total;
     p.runsFinished++;
     stageUnlocked = false;
     rankedUp = false;
@@ -319,10 +322,11 @@ class GameController extends ChangeNotifier {
     if (r.stageIndex + 1 > p.bestStage) p.bestStage = r.stageIndex + 1;
     if (result!.total > p.bestScore) p.bestScore = result!.total;
     newlyUnlocked = unlockOrder.sublist(before, p.unlockedCount);
-    p.save();
-    screen = Screen.result;
-    notifyListeners();
+    if (save) p.save();
   }
+
+  /// 끝 패널의 큰 버튼: 통과했고 다음 스테이지가 있으면 다음 스테이지로.
+  bool get hasNextStage => lastPassed && !run!.isLastStage;
 
   int get remainingCells => stage?.board.empties.length ?? 0;
 

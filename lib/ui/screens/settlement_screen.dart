@@ -4,19 +4,23 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../core/relics.dart';
+import '../../core/run.dart';
 import '../../core/scoring.dart';
+import '../../core/stones.dart';
 import '../../game_controller.dart';
 import '../../services/sfx.dart';
 import '../theme.dart';
 import '../widgets/board_view.dart';
 import '../widgets/common.dart';
 import '../widgets/relic_view.dart';
+import '../widgets/stone_view.dart';
 
 /// 정산 — 밤 무대 (v3: 3단 단순화).
 /// 위: 합계 + 목표 막대 하나 / 가운데: 판 / 아래: 지금 계산 중인 줄 카드 하나.
 /// 순서: 라이벌 감점 → 내 줄(작은 줄부터) → 보너스(유물·돌).
 /// 감점을 먼저 끝내므로 "GOAL CLEAR!" 뒤에 점수가 깎이는 일이 없다.
 /// 줄 점수는 판의 줄에서 합계로 날아간다. 내역은 끝 패널 영수증에서만 보여준다.
+/// 끝 패널이 결과 화면을 겸한다: 별·영수증·해금 + 다음 스테이지/다시 하기/홈.
 /// 색은 남색 배경 + 내 줄 초록·금색, 라이벌 주황만 쓴다 (무지개 없음).
 /// 화면을 누르면 건너뛴다.
 class SettlementScreen extends StatefulWidget {
@@ -1285,17 +1289,18 @@ class _SettlementScreenState extends State<SettlementScreen>
           textAlign: TextAlign.center,
           style: ts(14, w: FontWeight.w800, c: const Color(0xFF6EE7B7)),
         ),
+        if (_newsText() case final news?) ...[
+          const SizedBox(height: 8),
+          Center(child: _newsChip(news)),
+        ],
         const SizedBox(height: 12),
         _receipt(),
         const SizedBox(height: 10),
         _stats(),
+        const SizedBox(height: 10),
+        _unlockCard(),
         const SizedBox(height: 14),
-        BigButton(
-            label: '다음',
-            icon: Icons.arrow_forward_rounded,
-            onTap: widget.c.afterSettlement),
-        const SizedBox(height: 6),
-        _replayButton(),
+        ..._actions(),
       ],
     );
   }
@@ -1416,16 +1421,140 @@ class _SettlementScreenState extends State<SettlementScreen>
         _receipt(),
         const SizedBox(height: 10),
         _stats(),
+        const SizedBox(height: 10),
+        _unlockCard(),
         const SizedBox(height: 14),
-        BigButton(
-            label: '다음',
-            icon: Icons.arrow_forward_rounded,
-            onTap: widget.c.afterSettlement),
-        const SizedBox(height: 6),
-        _replayButton(),
+        ..._actions(),
       ],
     );
   }
+
+  /// 승급 / 다음 스테이지 열림 알림 (없으면 null).
+  String? _newsText() {
+    final c = widget.c;
+    if (c.rankedUp) {
+      final rank = c.progress.rank;
+      return '${rankLabel(rank + 1)} → ${rankLabel(rank)} 승급! 목표 점수가 올라가요';
+    }
+    if (c.stageUnlocked) return '스테이지 ${c.stage!.def.number + 1}이 열렸어요';
+    return null;
+  }
+
+  Widget _newsChip(String text) => Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: _gold.withValues(alpha: 0.14),
+          borderRadius: BorderRadius.circular(999),
+          border: Border.all(color: _gold.withValues(alpha: 0.4)),
+        ),
+        child: Text(text,
+            textAlign: TextAlign.center,
+            style: ts(13, w: FontWeight.w700, c: const Color(0xFFFDE68A))),
+      );
+
+  /// 이번 판으로 해금된 돌, 없으면 다음 판에 해금될 돌.
+  Widget _unlockCard() {
+    final c = widget.c;
+    final fresh = c.newlyUnlocked.isNotEmpty;
+    final kinds = fresh ? c.newlyUnlocked : c.progress.nextUnlocks;
+    if (kinds.isEmpty) return const SizedBox.shrink();
+    final title =
+        fresh ? '새 돌 ${kinds.length}종 해금!' : '다음 판을 끝내면 ${kinds.length}종 해금';
+    final sub = fresh
+        ? '다음 판부터 상점에 나와요'
+        : kinds.map((k) => stoneDefs[k]!.name).join(' · ');
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: fresh
+            ? C.primary.withValues(alpha: 0.12)
+            : Colors.white.withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(
+            color: fresh
+                ? C.primary.withValues(alpha: 0.45)
+                : Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Row(children: [
+        Opacity(
+          opacity: fresh ? 1 : 0.45,
+          child: Row(children: [
+            for (final k in kinds) ...[
+              Container(
+                width: 32,
+                height: 32,
+                margin: const EdgeInsets.only(right: 4),
+                decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(8)),
+                alignment: Alignment.center,
+                child: StoneView(kind: k, size: 22),
+              ),
+            ],
+          ]),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  style: ts(14,
+                      w: FontWeight.w800,
+                      c: fresh ? const Color(0xFF6EE7B7) : Colors.white)),
+              const SizedBox(height: 2),
+              Text(sub,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: ts(12, w: FontWeight.w400, c: _D.soft)),
+            ],
+          ),
+        ),
+      ]),
+    );
+  }
+
+  /// 끝 패널 버튼: 다음 스테이지(또는 다시 하기) / 홈 · 정산 다시 보기.
+  List<Widget> _actions() {
+    final c = widget.c;
+    final s = c.stage!;
+    return [
+      if (c.hasNextStage)
+        BigButton(
+            label: '스테이지 ${s.def.number + 1} 도전',
+            icon: Icons.arrow_forward_rounded,
+            onTap: c.nextStage)
+      else
+        BigButton(
+            label: c.rankedUp
+                ? '${rankLabel(c.progress.rank)}로 다시 도전'
+                : '바로 다시 하기',
+            icon: Icons.replay_rounded,
+            onTap: c.retry),
+      const SizedBox(height: 6),
+      Row(children: [
+        Expanded(child: _ghostButton('홈으로', c.goHome)),
+        const SizedBox(width: 8),
+        Expanded(child: _ghostButton('정산 다시 보기', () => _replay())),
+      ]),
+    ];
+  }
+
+  Widget _ghostButton(String label, VoidCallback onTap) => SizedBox(
+        height: 46,
+        child: TextButton(
+          style: TextButton.styleFrom(
+            backgroundColor: Colors.white.withValues(alpha: 0.06),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+          ),
+          onPressed: () {
+            Fx.I.play(Snd.tap);
+            onTap();
+          },
+          child: Text(label, style: ts(14, w: FontWeight.w700, c: _D.soft)),
+        ),
+      );
 
   /// 영수증: 내 줄 + 유물 − 감점 = 합계.
   Widget _receipt() {
@@ -1485,15 +1614,6 @@ class _SettlementScreenState extends State<SettlementScreen>
       ]),
     );
   }
-
-  Widget _replayButton() => SizedBox(
-        height: 44,
-        child: TextButton(
-          onPressed: () => _replay(),
-          child:
-              Text('정산 다시 보기', style: ts(14, w: FontWeight.w700, c: _D.muted)),
-        ),
-      );
 
   Widget _stats() {
     final best = r.mine.isEmpty ? 0 : r.mine.map((l) => l.total).reduce(max);

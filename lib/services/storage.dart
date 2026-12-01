@@ -33,6 +33,15 @@ class Progress {
     return p;
   }
 
+  /// 저장소와 연결되지 않은 복사본 (정산 데모처럼 저장하면 안 될 때).
+  Progress copy() => Progress._(null)
+    ..rank = rank
+    ..bestStage = bestStage
+    ..maxCleared = maxCleared
+    ..bestScore = bestScore
+    ..runsFinished = runsFinished
+    ..runsCleared = runsCleared;
+
   /// 판을 끝낼 때마다 unlocksPerGame개씩 해금.
   int get unlockedCount =>
       (runsFinished * unlocksPerGame).clamp(0, unlockOrder.length);
