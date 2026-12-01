@@ -1,4 +1,5 @@
 import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mokmok/core/relics.dart';
 import 'package:mokmok/game_controller.dart';
@@ -87,6 +88,48 @@ void main() {
           await t.pump(const Duration(milliseconds: 100));
         }
         await reach(t, find.text('다음'));
+        await reach(t, find.text('정산 다시 보기'));
+      });
+    }
+
+    // 건너뛰지 않고 끝까지 재생: 어느 순간에도 넘치지 않고, 장 순서가 맞는지.
+    for (final fail in [false, true]) {
+      testWidgets('정산 전체 재생 ${fail ? '실패' : '통과'} $tag', (t) async {
+        await pumpApp(t, size, (c) => c.demoSettlement(fail: fail));
+        final seen = <String>[];
+        void mark(String s) {
+          if (!seen.contains(s) && find.text(s).evaluate().isNotEmpty) {
+            seen.add(s);
+          }
+        }
+
+        var negative = false;
+        for (var i = 0; i < 2000 && find.text('다음').evaluate().isEmpty; i++) {
+          await t.pump(const Duration(milliseconds: 50));
+          for (final s in [
+            '정산 방법',
+            '라이벌 감점',
+            'Ouch!',
+            '내 줄',
+            '유물 보너스',
+            'GOAL CLEAR!',
+          ]) {
+            mark(s);
+          }
+          if (find.textContaining('−', findRichText: true).evaluate().any((e) =>
+              (e.widget is RichText) &&
+              (e.widget as RichText).text.toPlainText().startsWith('합계  −'))) {
+            negative = true;
+          }
+        }
+        for (var i = 0; i < 40; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.text('다음'), findsWidgets);
+        expect(seen.indexOf('정산 방법'), 0);
+        expect(seen.indexOf('라이벌 감점'), lessThan(seen.indexOf('Ouch!')));
+        expect(negative, isTrue, reason: '감점이 먼저라 합계가 0 아래로 내려가야 함');
+        expect(seen.contains('GOAL CLEAR!'), !fail);
         await reach(t, find.text('정산 다시 보기'));
       });
     }

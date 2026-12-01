@@ -22,9 +22,9 @@ Heat heatFor(int score) {
 /// 단계별 이름 (정산 콜아웃 등).
 String heatWord(Heat h) => switch (h) {
       Heat.low => '',
-      Heat.mid => '좋아요!',
-      Heat.high => '대박!',
-      Heat.epic => '미쳤다!!',
+      Heat.mid => 'Nice!',
+      Heat.high => 'Great!',
+      Heat.epic => 'INSANE!!',
     };
 
 /// 무지개 색 (epic 단계). t 는 0..1 주기.

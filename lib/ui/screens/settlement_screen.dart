@@ -3,23 +3,24 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 
 import '../../core/relics.dart';
 import '../../core/scoring.dart';
 import '../../game_controller.dart';
+import '../../services/sfx.dart';
 import '../theme.dart';
 import '../widgets/board_view.dart';
 import '../widgets/common.dart';
 import '../widgets/relic_view.dart';
 
-/// 정산 — 밤 무대.
-/// 작은 줄부터 빛줄기가 칸을 긋고, 점수 칩이 위 총점으로 날아가 꽂힌다.
-/// 15점 이상 줄은 "점수 × 배율" 계산을 칩으로 쌓은 뒤 터지고, 40점 이상은 무지개·번쩍·흔들림.
-/// 내 줄이 이어지면 콤보, 라이벌 줄이 나오면 콤보가 끊긴다.
-/// 총점이 목표를 넘는 순간 목표선이 깨지며 "목표 돌파!" 띠 + 색종이.
-/// 마지막에 아래에서 결과 패널이 올라오고 별이 찍힌다. 화면을 누르면 건너뛴다.
-/// 모션 기준: 디자인 캔버스 "▶ 모션 프로토타입".
+/// 정산 — 밤 무대 (v2: 감점 먼저 + 점수 내역).
+/// 시작 카드로 "내 줄 + 유물 − 라이벌 줄 = 합계"를 보여준 뒤 세 장으로 나눠 계산한다.
+///   ① 라이벌 감점: 합계가 0 아래로 내려갈 수 있다.
+///   ② 내 줄: 작은 줄부터. 모든 줄에 계산식 칩을 보여주고(작은 줄은 빠르게) 점수 칩이 날아가 꽂힌다.
+///   ③ 유물 보너스.
+/// 감점을 먼저 끝내므로 "GOAL CLEAR!" 뒤에 점수가 깎이는 일이 없다.
+/// 위쪽 내역 칩 3개(내 줄 / 유물 / 감점)가 따로 쌓이고, 끝 패널에 영수증이 나온다.
+/// 화면을 누르면 건너뛴다. 모션 기준: 디자인 캔버스 "▶ 모션 v2".
 class SettlementScreen extends StatefulWidget {
   const SettlementScreen({super.key, required this.c});
   final GameController c;
@@ -30,7 +31,10 @@ class SettlementScreen extends StatefulWidget {
 
 enum _Kind { mine, bonus, rival }
 
-enum _Phase { idle, sweep, calc, bonus, land }
+enum _Phase { idle, card, sweep, calc, bonus, land }
+
+/// 장 구분 카드.
+enum _Card { rule, rival, mine, bonus }
 
 class _Step {
   _Step.mine(LineResult this.line)
@@ -72,12 +76,12 @@ class _Step {
   /// 이 단계에서 발동하는 유물과 꼬리표.
   Map<Relic, String> get relicHits {
     if (kind == _Kind.bonus) {
-      return {if (bonus!.relic != null) bonus!.relic!: '발동!'};
+      return {if (bonus!.relic != null) bonus!.relic!: 'Fire!'};
     }
     final out = <Relic, String>{};
     for (final p in line!.parts) {
       if (p.relic == null) continue;
-      out[p.relic!] = p.value == 0 ? '막음!' : p.valueText;
+      out[p.relic!] = p.value == 0 ? 'Block!' : p.valueText;
     }
     return out;
   }
@@ -114,8 +118,22 @@ class _SettlementScreenState extends State<SettlementScreen>
   Offset flyFrom = Offset.zero;
   Offset flyTo = Offset.zero;
 
+  // 점수 내역: 내 줄 / 유물 / 감점(양수로 저장)
+  int sumMine = 0;
+  int sumBonus = 0;
+  int sumMinus = 0;
+  int partK = 0;
+
+  // 장 구분 카드
+  _Card? card;
+  int cardK = 0;
+  late final List<_Card> chapters;
+
   final _rootKey = GlobalKey();
   final _totalKey = GlobalKey();
+  final _partKeys = {
+    for (final k in _Kind.values) k: GlobalKey(),
+  };
   final _bigKey = GlobalKey();
   final _boardKey = GlobalKey();
 
@@ -158,10 +176,16 @@ class _SettlementScreenState extends State<SettlementScreen>
     panel = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 520));
     relics = widget.c.run!.relics.toList();
+    // 감점 먼저 → 내 줄(작은 줄부터) → 유물 보너스.
     steps = [
+      for (final l in r.rival) _Step.rival(l),
       for (final l in r.mine) _Step.mine(l),
       for (final b in r.bonuses) _Step.bonus(b),
-      for (final l in r.rival) _Step.rival(l),
+    ];
+    chapters = [
+      if (r.rival.isNotEmpty) _Card.rival,
+      if (r.mine.isNotEmpty) _Card.mine,
+      if (r.bonuses.isNotEmpty) _Card.bonus,
     ];
     _run();
   }
@@ -195,13 +219,50 @@ class _SettlementScreenState extends State<SettlementScreen>
     return mounted && g == _gen && !done;
   }
 
+  static const _cardMs = {
+    _Card.rule: 1900,
+    _Card.rival: 1300,
+    _Card.mine: 1100,
+    _Card.bonus: 1100,
+  };
+
+  static _Card _cardOf(_Kind k) => switch (k) {
+        _Kind.rival => _Card.rival,
+        _Kind.mine => _Card.mine,
+        _Kind.bonus => _Card.bonus,
+      };
+
+  /// 장 구분 카드를 띄웠다가 내린다.
+  Future<bool> _showCard(int g, _Card c) async {
+    setState(() {
+      card = c;
+      cardK++;
+      cur = -1;
+      phase = _Phase.card;
+      relicTags = {};
+    });
+    Fx.I.play(Snd.chip, volume: 0.5);
+    Fx.I.buzz(Buzz.tick);
+    if (!await _wait(g, _cardMs[c]!)) return false;
+    setState(() => card = null);
+    return _wait(g, 200);
+  }
+
   Future<void> _run() async {
     final g = ++_gen;
-    if (!await _wait(g, 500)) return;
+    if (!await _wait(g, 400)) return;
+    if (!await _showCard(g, _Card.rule)) return;
+    _Kind? chapter;
+    var inChapter = 0;
     for (var i = 0; i < steps.length; i++) {
       final st = steps[i];
-      // 작은 줄이 많으면 점점 빨라진다.
-      final quick = max(0.55, pow(0.9, i).toDouble());
+      if (st.kind != chapter) {
+        chapter = st.kind;
+        inChapter = 0;
+        if (!await _showCard(g, _cardOf(st.kind))) return;
+      }
+      // 한 장 안에서 작은 줄이 많으면 점점 빨라진다.
+      final quick = max(0.55, pow(0.9, inChapter++).toDouble());
       relicTags = {};
 
       if (st.kind == _Kind.bonus) {
@@ -211,7 +272,8 @@ class _SettlementScreenState extends State<SettlementScreen>
           phase = _Phase.bonus;
           calcN = 0;
         });
-        HapticFeedback.selectionClick();
+        Fx.I.play(Snd.bonus);
+        Fx.I.buzz(Buzz.tick);
         if (!await _wait(g, 650)) return;
         final crossed = _land(i);
         if (crossed && !await _goal(g)) return;
@@ -220,7 +282,7 @@ class _SettlementScreenState extends State<SettlementScreen>
       }
 
       final h = st.heat.index;
-      final sweepMs = st.kind == _Kind.rival ? 300 : _sweepMs[h];
+      final sweepMs = st.kind == _Kind.rival ? 380 : _sweepMs[h];
       setState(() {
         cur = i;
         phase = _Phase.sweep;
@@ -228,18 +290,36 @@ class _SettlementScreenState extends State<SettlementScreen>
       });
       sweep.duration = Duration(milliseconds: (sweepMs / speed).round());
       sweep.forward(from: 0);
+      // 내 줄은 콤보가 이어질수록 한 음씩 올라감.
+      if (st.kind == _Kind.rival) {
+        Fx.I.play(Snd.rival);
+      } else {
+        Fx.I.play(Snd.line(combo + (st.big ? 2 : 0)));
+      }
       if (!await _wait(g, sweepMs)) return;
 
-      if (st.big) {
-        setState(() => phase = _Phase.calc);
-        final n = _calcItems(st).length;
-        for (var k = 1; k <= n; k++) {
-          if (!await _wait(g, k == 1 ? 120 : 230)) return;
-          setState(() => calcN = k);
-          HapticFeedback.selectionClick();
+      // 모든 줄에 계산식을 보여준다. 작은 줄·라이벌 줄은 빠르게.
+      setState(() => phase = _Phase.calc);
+      final items = _calcItems(st);
+      final n = items.length;
+      for (var k = 1; k <= n; k++) {
+        if (!await _wait(
+            g, k == 1 ? (st.big ? 120 : 90) : (st.big ? 230 : 110))) {
+          return;
         }
-        if (!await _wait(g, st.epic ? 520 : 360)) return;
+        setState(() => calcN = k);
+        switch (items[k - 1].$2) {
+          case 2: // 빨간 배율 칩
+            Fx.I.play(Snd.mult, volume: st.big ? 1 : 0.6);
+            Fx.I.buzz(Buzz.light);
+          case 3: // 연산 기호
+            break;
+          default:
+            Fx.I.play(Snd.chip, volume: st.big ? 1 : 0.5);
+            if (st.big) Fx.I.buzz(Buzz.tick);
+        }
       }
+      if (!await _wait(g, st.epic ? 520 : (st.big ? 360 : 240))) return;
 
       final crossed = _land(i);
       if (crossed) {
@@ -274,6 +354,15 @@ class _SettlementScreenState extends State<SettlementScreen>
       landed = i + 1;
       prevTotal = total;
       total += st.delta;
+      switch (st.kind) {
+        case _Kind.mine:
+          sumMine += st.delta;
+        case _Kind.bonus:
+          sumBonus += st.delta;
+        case _Kind.rival:
+          sumMinus -= st.delta;
+      }
+      partK++;
       ledger.add(i);
       landK++;
       if (st.kind == _Kind.mine) {
@@ -289,13 +378,16 @@ class _SettlementScreenState extends State<SettlementScreen>
     _startFly();
     if (st.kind == _Kind.rival) {
       shake.forward(from: 0.4);
-      HapticFeedback.lightImpact();
+      Fx.I.play(Snd.minus);
+      Fx.I.buzz(Buzz.light);
     } else if (st.big) {
       shake.forward(from: 0);
       if (st.epic) flash.forward(from: 0);
-      HapticFeedback.heavyImpact();
+      Fx.I.play(st.epic ? Snd.epic : Snd.big);
+      Fx.I.buzz(Buzz.heavy);
     } else {
-      HapticFeedback.selectionClick();
+      Fx.I.play(Snd.chip, volume: 0.6);
+      Fx.I.buzz(Buzz.tick);
     }
     return !goalHit && before < target && total >= target;
   }
@@ -305,13 +397,15 @@ class _SettlementScreenState extends State<SettlementScreen>
       if (!mounted) return;
       final root = _rootKey.currentContext?.findRenderObject() as RenderBox?;
       final big = _bigKey.currentContext?.findRenderObject() as RenderBox?;
-      final tot = _totalKey.currentContext?.findRenderObject() as RenderBox?;
+      final st = landed > 0 ? steps[landed - 1] : null;
+      // 점수 칩은 해당 내역 칸(내 줄 / 유물 / 감점)으로 날아간다.
+      final tot = (st == null ? null : _partKeys[st.kind]!.currentContext)
+              ?.findRenderObject() as RenderBox? ??
+          _totalKey.currentContext?.findRenderObject() as RenderBox?;
       final brd = _boardKey.currentContext?.findRenderObject() as RenderBox?;
       if (root == null || tot == null) return;
       final to =
-          tot.localToGlobal(tot.size.centerLeft(Offset.zero), ancestor: root) +
-              const Offset(36, 0);
-      final st = landed > 0 ? steps[landed - 1] : null;
+          tot.localToGlobal(tot.size.center(Offset.zero), ancestor: root);
       Offset from;
       if (st?.line != null && brd != null) {
         // 줄 가운데 칸에서 출발 (BoardView 와 같은 칸 계산).
@@ -346,7 +440,8 @@ class _SettlementScreenState extends State<SettlementScreen>
     confetti.forward(from: 0);
     flash.forward(from: 0);
     shake.forward(from: 0);
-    HapticFeedback.mediumImpact();
+    Fx.I.play(Snd.goal);
+    Fx.I.buzz(Buzz.heavy);
     return _wait(g, 2000);
   }
 
@@ -357,11 +452,15 @@ class _SettlementScreenState extends State<SettlementScreen>
       done = true;
       phase = _Phase.idle;
       cur = -1;
+      card = null;
       relicTags = {};
       if (landed < steps.length || total != r.total) {
         // 건너뛰기
         prevTotal = total;
         total = r.total;
+        sumMine = r.mine.fold(0, (s, l) => s + l.total);
+        sumBonus = r.bonusTotal;
+        sumMinus = r.rivalTotal;
         landed = steps.length;
         ledger
           ..clear()
@@ -377,17 +476,21 @@ class _SettlementScreenState extends State<SettlementScreen>
       await Future<void>.delayed(const Duration(milliseconds: 450));
       if (!mounted || g != _gen) return;
       panel.forward(from: 0);
-      if (passed) HapticFeedback.heavyImpact();
       if (!passed) {
-        HapticFeedback.mediumImpact();
+        Fx.I.play(Snd.fail);
+        Fx.I.buzz(Buzz.medium);
         return;
       }
+      Fx.I.buzz(Buzz.heavy);
       const gaps = [520, 380, 380];
       for (var k = 0; k < 3; k++) {
         await Future<void>.delayed(Duration(milliseconds: gaps[k]));
         if (!mounted || g != _gen) return;
         setState(() => starN = k + 1);
-        if (total >= _starNeed(k)) HapticFeedback.mediumImpact();
+        if (total >= _starNeed(k)) {
+          Fx.I.play(Snd.star(k));
+          Fx.I.buzz(Buzz.medium);
+        }
       }
     }();
   }
@@ -419,6 +522,10 @@ class _SettlementScreenState extends State<SettlementScreen>
       landed = 0;
       total = 0;
       prevTotal = 0;
+      sumMine = 0;
+      sumBonus = 0;
+      sumMinus = 0;
+      card = null;
       combo = 0;
       maxCombo = 0;
       goalHit = false;
@@ -440,8 +547,18 @@ class _SettlementScreenState extends State<SettlementScreen>
   // ── 계산 칩 ──────────────────────────────────────────
 
   List<(String, int)> _calcItems(_Step st) {
-    // (글자, 종류) 종류: 0 파랑, 1 진한 파랑(합), 2 빨강(배율), 3 연산자
+    // (글자, 종류) 종류: 0 파랑, 1 진한 파랑(합), 2 빨강(배율), 3 연산자, 4 주황(라이벌)
     final l = st.line!;
+    if (st.kind == _Kind.rival) {
+      final n = l.line.length;
+      final base = Scorer.baseFor(n);
+      if (l.total == 0) {
+        // 철벽: 라이벌 3목을 막음
+        final why = l.tags.isEmpty ? '막음' : l.tags.first;
+        return [('${l.lengthLabel} $base', 4), ('×', 3), ('×0 $why', 2)];
+      }
+      return [('${l.lengthLabel} $base점', 4), ('→', 3), ('합계 −${l.total}', 4)];
+    }
     final items = <(String, int)>[('${l.lengthLabel} ${l.base}', 0)];
     final adds = l.parts.where((p) => p.kind == PartKind.add).toList();
     final mults = l.parts.where((p) => p.kind == PartKind.mult).toList();
@@ -565,17 +682,36 @@ class _SettlementScreenState extends State<SettlementScreen>
               _totalBlock(),
               const SizedBox(height: 14),
               Center(
-                child: BoardView(
-                  key: _boardKey,
-                  board: s.board,
-                  width: boardW.toDouble(),
-                  enabled: false,
-                  dark: true,
-                  badges: false,
-                  dimOthers: st?.epic ?? false,
-                  lines: landedLines,
-                  focusLine: focus,
-                  focusProgress: Curves.easeOutCubic.transform(sweep.value),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    AnimatedOpacity(
+                      opacity: card != null ? 0.35 : 1,
+                      duration: const Duration(milliseconds: 250),
+                      child: BoardView(
+                        key: _boardKey,
+                        board: s.board,
+                        width: boardW.toDouble(),
+                        enabled: false,
+                        dark: true,
+                        badges: false,
+                        // 지금 계산하는 줄만 밝게.
+                        dimOthers: focus != null,
+                        lines: landedLines,
+                        focusLine: focus,
+                        focusProgress:
+                            Curves.easeOutCubic.transform(sweep.value),
+                      ),
+                    ),
+                    if (card != null)
+                      Positioned(
+                        left: -40,
+                        right: -40,
+                        top: 0,
+                        bottom: 0,
+                        child: Center(child: _chapterCard(card!)),
+                      ),
+                  ],
                 ),
               ),
               Expanded(child: _stage()),
@@ -666,13 +802,167 @@ class _SettlementScreenState extends State<SettlementScreen>
     );
   }
 
-  // 위: 총점 + 콤보 + 목표 막대
+  // 장 구분 카드: 정산 방법 / ① 감점 / ② 내 줄 / ③ 유물 보너스
+  Widget _chapterCard(_Card c) {
+    final n = chapters.indexOf(c);
+    final num = n < 0 ? '' : '①②③'[n];
+    final (tag, title, sub, color) = switch (c) {
+      _Card.rule => (
+          '정산 방법',
+          '합계가 $target점을 넘으면 통과',
+          '판 위의 줄을 하나씩 계산해요',
+          C.primary
+        ),
+      _Card.rival => (num, '라이벌 감점', '라이벌이 만든 줄 점수만큼\n먼저 빼고 시작해요', C.rival),
+      _Card.mine => (num, '내 줄', '작은 줄부터 큰 줄 순서로 더해요', const Color(0xFFFDE68A)),
+      _Card.bonus => (
+          num,
+          '유물 보너스',
+          '줄과 상관없이 유물이 주는 점수',
+          const Color(0xFF67E8F9)
+        ),
+    };
+    Widget pill(String t, Color bg, Color fg) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+          decoration:
+              BoxDecoration(color: bg, borderRadius: BorderRadius.circular(8)),
+          child: Text(t, style: ts(14, w: FontWeight.w800, c: fg)),
+        );
+    Widget op(String t) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 5),
+          child: Text(t, style: ts(15, w: FontWeight.w800, c: _D.muted)),
+        );
+    return TweenAnimationBuilder<double>(
+      key: ValueKey('card-$cardK'),
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 360),
+      curve: Curves.easeOutBack,
+      builder: (context, t, child) => Opacity(
+        opacity: t.clamp(0.0, 1.0),
+        child: Transform.translate(
+          offset: Offset(0, 24 * (1 - t)),
+          child: Transform.scale(scale: 0.9 + 0.1 * t, child: child),
+        ),
+      ),
+      child: Container(
+        constraints: const BoxConstraints(minWidth: 240, maxWidth: 340),
+        padding: const EdgeInsets.fromLTRB(20, 18, 20, 18),
+        decoration: BoxDecoration(
+          color: const Color(0xF00A1020),
+          borderRadius: BorderRadius.circular(22),
+          border: Border.all(color: color, width: 2),
+          boxShadow: [
+            BoxShadow(color: color.withValues(alpha: 0.4), blurRadius: 40)
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (tag.isNotEmpty)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+                decoration: BoxDecoration(
+                    color: color, borderRadius: BorderRadius.circular(999)),
+                child: Text(tag,
+                    style:
+                        ts(13, w: FontWeight.w800, c: const Color(0xFF0B1220))),
+              ),
+            const SizedBox(height: 8),
+            Text(title,
+                textAlign: TextAlign.center,
+                style: ts(24, w: FontWeight.w800, c: Colors.white)
+                    .copyWith(letterSpacing: -0.5)),
+            const SizedBox(height: 6),
+            Text(sub,
+                textAlign: TextAlign.center,
+                style: ts(14, w: FontWeight.w400, c: _D.soft, h: 1.45)),
+            if (c == _Card.rule) ...[
+              const SizedBox(height: 12),
+              FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  pill('내 줄', const Color(0xFFFDE68A), const Color(0xFF3B2A0A)),
+                  op('+'),
+                  pill('유물', const Color(0xFF67E8F9), const Color(0xFF083344)),
+                  op('−'),
+                  pill('라이벌 줄', C.rival, const Color(0xFF1A0D05)),
+                ]),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 위: 점수 내역 칩 3개 (내 줄 / 유물 / 감점)
+  Widget _parts() {
+    final active = step?.kind;
+    Widget part(
+        _Kind k, String label, String val, Color bg, Color ring, Color fg) {
+      final on = active == k && !done && phase != _Phase.card;
+      Widget box = AnimatedContainer(
+        key: _partKeys[k],
+        duration: const Duration(milliseconds: 200),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(
+              color: on ? ring : Colors.white.withValues(alpha: 0.06),
+              width: on ? 2 : 1),
+          boxShadow: on
+              ? [BoxShadow(color: ring.withValues(alpha: 0.7), blurRadius: 14)]
+              : null,
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(label,
+                style:
+                    ts(12, w: FontWeight.w700, c: fg.withValues(alpha: 0.85))),
+            const Spacer(),
+            Text(val, style: ts(17, w: FontWeight.w800, c: fg)),
+          ],
+        ),
+      );
+      if (on) {
+        box = TweenAnimationBuilder<double>(
+          key: ValueKey('part-$k-$partK'),
+          tween: Tween(begin: 1.12, end: 1),
+          duration: const Duration(milliseconds: 320),
+          curve: Curves.easeOut,
+          builder: (context, sc, child) =>
+              Transform.scale(scale: sc, child: child),
+          child: box,
+        );
+      }
+      return Expanded(child: box);
+    }
+
+    return Row(children: [
+      part(_Kind.mine, '내 줄', '+$sumMine', const Color(0xFF3B2A0A),
+          const Color(0xFFFBBF24), const Color(0xFFFDE68A)),
+      const SizedBox(width: 6),
+      part(_Kind.bonus, '유물', '+$sumBonus', const Color(0xFF0C3341),
+          const Color(0xFF22D3EE), const Color(0xFFA5F3FC)),
+      const SizedBox(width: 6),
+      part(_Kind.rival, '감점', '−$sumMinus', const Color(0xFF3B1A0E), C.rival,
+          const Color(0xFFFDBA74)),
+    ]);
+  }
+
+  // 위: 내역 + 합계 + 콤보 + 목표 막대
   Widget _totalBlock() {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        _parts(),
+        const SizedBox(height: 8),
         SizedBox(
-          height: 70,
+          height: 62,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
@@ -684,7 +974,7 @@ class _SettlementScreenState extends State<SettlementScreen>
                   final bump = counter.isAnimating
                       ? 1 + 0.28 * (1 - Curves.easeOut.transform(counter.value))
                       : 1.0;
-                  final drop = step?.kind == _Kind.rival && counter.isAnimating;
+                  final neg = v < 0;
                   return Transform.scale(
                     key: _totalKey,
                     scale: bump,
@@ -692,11 +982,14 @@ class _SettlementScreenState extends State<SettlementScreen>
                     child: Text.rich(
                       TextSpan(children: [
                         TextSpan(
-                          text: '$v',
-                          style: ts(60,
+                            text: '합계  ',
+                            style: ts(13, w: FontWeight.w700, c: _D.muted)),
+                        TextSpan(
+                          text: neg ? '−${-v}' : '$v',
+                          style: ts(56,
                                   w: FontWeight.w800,
                                   h: 0.95,
-                                  c: drop
+                                  c: neg
                                       ? C.rival
                                       : goalHit
                                           ? const Color(0xFFFDE68A)
@@ -714,7 +1007,7 @@ class _SettlementScreenState extends State<SettlementScreen>
                           ),
                         ),
                         TextSpan(
-                            text: '  / $target',
+                            text: '  / 목표 $target',
                             style: ts(18, w: FontWeight.w700, c: _D.faint)),
                       ]),
                     ),
@@ -780,7 +1073,8 @@ class _SettlementScreenState extends State<SettlementScreen>
       builder: (context, _) {
         final e = Curves.easeOut.transform(counter.value);
         final v = prevTotal + (total - prevTotal) * e;
-        final pct = (v / target).clamp(0.0, 1.0);
+        final neg = v < 0;
+        final pct = (v.abs() / target).clamp(0.0, 1.0);
         return SizedBox(
           height: 10,
           child: Stack(
@@ -796,14 +1090,22 @@ class _SettlementScreenState extends State<SettlementScreen>
                 child: Container(
                   decoration: BoxDecoration(
                     borderRadius: BorderRadius.circular(999),
-                    gradient: LinearGradient(colors: [
-                      const Color(0xFF10B981),
-                      C.primary,
-                      if (goalHit) const Color(0xFFFDE047),
-                    ]),
+                    // 합계가 0 아래면 주황 막대 (감점 구간).
+                    gradient: LinearGradient(
+                        colors: neg
+                            ? const [Color(0xFFC2410C), C.rival]
+                            : [
+                                const Color(0xFF10B981),
+                                C.primary,
+                                if (goalHit) const Color(0xFFFDE047),
+                              ]),
                     boxShadow: [
                       BoxShadow(
-                          color: (goalHit ? const Color(0xFFFDE047) : C.primary)
+                          color: (neg
+                                  ? C.rival
+                                  : goalHit
+                                      ? const Color(0xFFFDE047)
+                                      : C.primary)
                               .withValues(alpha: 0.7),
                           blurRadius: goalHit ? 20 : 12),
                     ],
@@ -839,10 +1141,21 @@ class _SettlementScreenState extends State<SettlementScreen>
   // 가운데: 지금 계산 중인 줄
   Widget _stage() {
     final st = step;
-    if (st == null || done) return const SizedBox.shrink();
-    final showCalc = st.big && (phase == _Phase.calc || phase == _Phase.land);
+    if (st == null || done || phase == _Phase.card) {
+      return const SizedBox.shrink();
+    }
+    final showCalc =
+        st.line != null && (phase == _Phase.calc || phase == _Phase.land);
     final showBig = phase == _Phase.land || phase == _Phase.bonus;
     final epicNow = st.epic && phase == _Phase.land;
+    return LayoutBuilder(
+      builder: (context, box) => _fitStage(box, st, showCalc, showBig, epicNow),
+    );
+  }
+
+  /// 자리가 모자라면 통째로 줄인다 (작은 화면에서 넘치지 않게).
+  Widget _fitStage(
+      BoxConstraints box, _Step st, bool showCalc, bool showBig, bool epicNow) {
     return Stack(
       alignment: Alignment.center,
       clipBehavior: Clip.none,
@@ -860,51 +1173,59 @@ class _SettlementScreenState extends State<SettlementScreen>
               ),
             ),
           ),
-        Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Container(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 9, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: switch (st.kind) {
-                      _Kind.mine => const Color(0xFFFDE68A),
-                      _Kind.rival => C.rival,
-                      _Kind.bonus => const Color(0xFF67E8F9),
-                    },
-                    borderRadius: BorderRadius.circular(6),
+        Center(
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: SizedBox(
+              width: box.maxWidth,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 9, vertical: 3),
+                        decoration: BoxDecoration(
+                          color: switch (st.kind) {
+                            _Kind.mine => const Color(0xFFFDE68A),
+                            _Kind.rival => C.rival,
+                            _Kind.bonus => const Color(0xFF67E8F9),
+                          },
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(st.head,
+                            style: ts(13,
+                                w: FontWeight.w800,
+                                c: switch (st.kind) {
+                                  _Kind.mine => const Color(0xFF3B2A0A),
+                                  _Kind.rival => const Color(0xFF1A0D05),
+                                  _Kind.bonus => const Color(0xFF083344),
+                                })),
+                      ),
+                      if (st.sub.isNotEmpty) ...[
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(st.sub,
+                              overflow: TextOverflow.ellipsis,
+                              style: ts(13, w: FontWeight.w400, c: _D.muted)),
+                        ),
+                      ],
+                    ],
                   ),
-                  child: Text(st.head,
-                      style: ts(13,
-                          w: FontWeight.w800,
-                          c: switch (st.kind) {
-                            _Kind.mine => const Color(0xFF3B2A0A),
-                            _Kind.rival => const Color(0xFF1A0D05),
-                            _Kind.bonus => const Color(0xFF083344),
-                          })),
-                ),
-                if (st.sub.isNotEmpty) ...[
-                  const SizedBox(width: 8),
-                  Flexible(
-                    child: Text(st.sub,
-                        overflow: TextOverflow.ellipsis,
-                        style: ts(13, w: FontWeight.w400, c: _D.muted)),
-                  ),
+                  if (showCalc) ...[
+                    const SizedBox(height: 10),
+                    _calcRow(st),
+                  ],
+                  if (showBig) ...[
+                    SizedBox(height: showCalc ? 10 : 8),
+                    _bigScore(st),
+                  ],
                 ],
-              ],
+              ),
             ),
-            if (showCalc) ...[
-              const SizedBox(height: 10),
-              _calcRow(st),
-            ],
-            if (showBig) ...[
-              SizedBox(height: showCalc ? 10 : 8),
-              _bigScore(st),
-            ],
-          ],
+          ),
         ),
       ],
     );
@@ -982,7 +1303,8 @@ class _SettlementScreenState extends State<SettlementScreen>
         child: score,
       );
     }
-    final word = isMine ? heatWord(h) : '';
+    final ouch = st.kind == _Kind.rival && st.line!.total > 0;
+    final word = isMine ? heatWord(h) : (ouch ? 'Ouch!' : '');
     final big = st.big;
     return TweenAnimationBuilder<double>(
       key: ValueKey('big-$landK-${phase.name}'),
@@ -1004,20 +1326,19 @@ class _SettlementScreenState extends State<SettlementScreen>
           if (word.isNotEmpty)
             Transform.rotate(
               angle: -0.1,
-              child: Text(word,
-                  style: ts(h == Heat.epic ? 26 : 18,
-                          w: FontWeight.w800,
-                          c: h == Heat.epic
-                              ? const Color(0xFFF0ABFC)
-                              : const Color(0xFFFCD34D))
-                      .copyWith(shadows: [
-                    Shadow(
-                        color: (h == Heat.epic
-                                ? const Color(0xFFF0ABFC)
-                                : const Color(0xFFFCD34D))
-                            .withValues(alpha: 0.7),
-                        blurRadius: 14)
-                  ])),
+              child: Builder(builder: (context) {
+                final wc = ouch
+                    ? const Color(0xFFFDBA74)
+                    : h == Heat.epic
+                        ? const Color(0xFFF0ABFC)
+                        : const Color(0xFFFCD34D);
+                return Text(word,
+                    style: ts(isMine && h == Heat.epic ? 26 : 18,
+                            w: FontWeight.w800, c: wc)
+                        .copyWith(shadows: [
+                      Shadow(color: wc.withValues(alpha: 0.7), blurRadius: 14)
+                    ]));
+              }),
             ),
         ],
       ),
@@ -1141,7 +1462,8 @@ class _SettlementScreenState extends State<SettlementScreen>
     } else if (t < 0.84) {
       x = 0;
     } else {
-      x = 1.3 * Curves.easeInCubic.transform((t - 0.84) / 0.16);
+      x = 1.3 *
+          Curves.easeInCubic.transform(((t - 0.84) / 0.16).clamp(0.0, 1.0));
     }
     return Positioned(
       left: -40,
@@ -1177,9 +1499,9 @@ class _SettlementScreenState extends State<SettlementScreen>
                 ],
               ),
               alignment: Alignment.center,
-              child: Text('목표 돌파!',
-                  style: ts(48, w: FontWeight.w800, c: const Color(0xFF052E25))
-                      .copyWith(letterSpacing: -1)),
+              child: Text('GOAL CLEAR!',
+                  style: ts(46, w: FontWeight.w800, c: const Color(0xFF052E25))
+                      .copyWith(letterSpacing: 1)),
             ),
           ),
         ),
@@ -1283,7 +1605,9 @@ class _SettlementScreenState extends State<SettlementScreen>
           textAlign: TextAlign.center,
           style: ts(14, w: FontWeight.w800, c: const Color(0xFF6EE7B7)),
         ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 12),
+        _receipt(),
+        const SizedBox(height: 10),
         _stats(),
         const SizedBox(height: 14),
         BigButton(
@@ -1409,6 +1733,8 @@ class _SettlementScreenState extends State<SettlementScreen>
           ),
         ],
         const SizedBox(height: 12),
+        _receipt(),
+        const SizedBox(height: 10),
         _stats(),
         const SizedBox(height: 14),
         BigButton(
@@ -1418,6 +1744,64 @@ class _SettlementScreenState extends State<SettlementScreen>
         const SizedBox(height: 6),
         _replayButton(),
       ],
+    );
+  }
+
+  /// 영수증: 내 줄 + 유물 − 감점 = 합계.
+  Widget _receipt() {
+    final lineSum = r.mine.fold(0, (s, l) => s + l.total);
+    final bonusNames = {
+      for (final b in r.bonuses)
+        if (b.relic != null) relicDefs[b.relic!]!.name,
+    }.join(' · ');
+    Widget row(String label, String val, Color dot, Color fg,
+        {bool total = false}) {
+      return Container(
+        padding: EdgeInsets.only(top: total ? 7 : 0),
+        margin: EdgeInsets.only(top: total ? 2 : 0),
+        decoration: total
+            ? BoxDecoration(
+                border: Border(
+                    top: BorderSide(
+                        color: Colors.white.withValues(alpha: 0.12))))
+            : null,
+        child: Row(children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: dot, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+              child:
+                  Text(label, style: ts(14, w: FontWeight.w400, c: _D.soft))),
+          Text(val, style: ts(total ? 18 : 15, w: FontWeight.w800, c: fg)),
+        ]),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.05),
+          borderRadius: BorderRadius.circular(14)),
+      child: Column(children: [
+        row('내 줄 ${r.mine.length}개', '+$lineSum', C.gold,
+            const Color(0xFFFDE68A)),
+        const SizedBox(height: 6),
+        row(
+            bonusNames.isEmpty ? '유물 보너스' : '유물 보너스 · $bonusNames',
+            '+${r.bonusTotal}',
+            const Color(0xFF22D3EE),
+            const Color(0xFFA5F3FC)),
+        const SizedBox(height: 6),
+        row('라이벌 줄 ${r.rival.length}개 감점', '−${r.rivalTotal}', C.rival,
+            const Color(0xFFFDBA74)),
+        const SizedBox(height: 6),
+        row('합계', r.total < 0 ? '−${-r.total}' : '${r.total}',
+            Colors.transparent, Colors.white,
+            total: true),
+      ]),
     );
   }
 
@@ -1526,7 +1910,7 @@ class _D {
   static const faint = Color(0xFF64748B);
 }
 
-/// "점수 × 배율" 칩. 0 파랑, 1 합(진한 파랑), 2 배율(빨강), 3 연산자.
+/// "점수 × 배율" 칩. 0 파랑, 1 합(진한 파랑), 2 배율(빨강), 3 연산자, 4 라이벌(주황).
 class _CalcChip extends StatelessWidget {
   const _CalcChip({
     super.key,
@@ -1549,12 +1933,19 @@ class _CalcChip extends StatelessWidget {
     } else {
       final red = kind == 2;
       final strong = kind == 1;
+      final orange = kind == 4;
       final bg = red
           ? const Color(0xFFDC2626)
           : strong
               ? const Color(0xFF2563EB)
-              : const Color(0xFF1D4ED8);
-      final glow = red ? const Color(0xFFF87171) : const Color(0xFF60A5FA);
+              : orange
+                  ? const Color(0xFF9A3412)
+                  : const Color(0xFF1D4ED8);
+      final glow = red
+          ? const Color(0xFFF87171)
+          : orange
+              ? C.rival
+              : const Color(0xFF60A5FA);
       chip = Transform.rotate(
         angle: tilt * pi / 180,
         child: Container(
@@ -1570,7 +1961,8 @@ class _CalcChip extends StatelessWidget {
           ),
           child: Text(text,
               style: ts(red || strong ? 18 : 15,
-                  w: FontWeight.w800, c: Colors.white)),
+                  w: FontWeight.w800,
+                  c: orange ? const Color(0xFFFFEDD5) : Colors.white)),
         ),
       );
     }
