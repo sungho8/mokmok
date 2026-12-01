@@ -18,7 +18,9 @@ enum Screen { home, intro, game, settlement, result }
 class GameController extends ChangeNotifier {
   GameController(this.progress) {
     // 테스트용: 주소 뒤에 ?stage=2 를 붙이면 모든 스테이지가 열리고 그 스테이지를 바로 고른다.
-    final q = int.tryParse(Uri.base.queryParameters['stage'] ?? '');
+    // 앱 빌드에서는 --dart-define=STAGE=5.
+    const stageDefine = String.fromEnvironment('STAGE');
+    final q = int.tryParse(Uri.base.queryParameters['stage'] ?? stageDefine);
     if (q != null) {
       testMode = true;
       startStage((q - 1).clamp(0, stageDefs.length - 1).toInt());
@@ -191,13 +193,19 @@ class GameController extends ChangeNotifier {
     for (var k = 0; k < s.def.rivalPerTurn; k++) {
       await Future<void>.delayed(const Duration(milliseconds: 320));
       final rb = live;
-      final m = run!.rivalMove(s, _ai!);
+      final m = run!.rivalMove(s, _ai!, extra: k > 0);
       if (m == null) break;
       _rivalFx(rb);
       s.lastRival = [...s.lastRival, m];
       notifyListeners();
     }
     final finished = s.turn;
+    if (run!.endTurn(s).isNotEmpty) {
+      await Future<void>.delayed(const Duration(milliseconds: 260));
+      Fx.I.play(Snd.place);
+      Fx.I.buzz(Buzz.light);
+      notifyListeners();
+    }
     s.turn++;
     busy = false;
     if (s.board.isFull) {

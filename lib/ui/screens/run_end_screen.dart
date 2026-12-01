@@ -48,7 +48,7 @@ class RunEndScreen extends StatelessWidget {
                 ? '${rankLabel(p.rank + 1)} → ${rankLabel(p.rank)} 승급! 목표 점수가 올라가요'
                 : c.stageUnlocked
                     ? '스테이지 ${s.def.number + 1}이 열렸어요'
-                    : '${s.def.shapeLabel} · ${s.def.boardLabel}',
+                    : '${s.def.name} · ${s.def.boardLabel}',
             textAlign: TextAlign.center,
             style: ts(14, w: FontWeight.w400, c: C.muted),
           ),

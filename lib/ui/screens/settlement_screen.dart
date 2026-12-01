@@ -519,7 +519,7 @@ class _SettlementScreenState extends State<SettlementScreen>
       if (l.base < base) {
         return [
           ('${l.lengthLabel} $base점', 4),
-          ('÷2 ${l.tags.first}', 2),
+          for (final t in l.tags) (t, 2),
           ('→', 3),
           ('합계 −${l.total}', 4)
         ];
@@ -687,7 +687,8 @@ class _SettlementScreenState extends State<SettlementScreen>
     final rare = def.grade == RelicGrade.rare;
     final hit = relicTags.containsKey(rl) && !done;
     final k = relicK[rl] ?? 0;
-    final border = hit ? _gold : Colors.white.withValues(alpha: rare ? 0.3 : 0.14);
+    final border =
+        hit ? _gold : Colors.white.withValues(alpha: rare ? 0.3 : 0.14);
     final glow = hit ? _gold : (rare ? const Color(0xFFE2E8F0) : _D.soft);
     return TweenAnimationBuilder<double>(
       key: ValueKey('relic-$rl-$k'),
@@ -911,8 +912,8 @@ class _SettlementScreenState extends State<SettlementScreen>
     final (label, color) = _sectionOf(sec);
     final showCalc =
         st?.line != null && (phase == _Phase.calc || phase == _Phase.land);
-    final showBig = st != null &&
-        (phase == _Phase.land || phase == _Phase.bonus);
+    final showBig =
+        st != null && (phase == _Phase.land || phase == _Phase.bonus);
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       decoration: BoxDecoration(
@@ -942,8 +943,7 @@ class _SettlementScreenState extends State<SettlementScreen>
             ] else
               const Spacer(),
             if (sec == _Kind.mine && combo >= 2)
-              Text('콤보 $combo',
-                  style: ts(12, w: FontWeight.w800, c: _gold)),
+              Text('콤보 $combo', style: ts(12, w: FontWeight.w800, c: _gold)),
           ]),
           Expanded(
             child: Column(
@@ -986,8 +986,8 @@ class _SettlementScreenState extends State<SettlementScreen>
           spans.add(TextSpan(
               text: '$name ', style: ts(13, w: FontWeight.w400, c: _D.muted)));
         }
-        spans.add(TextSpan(
-            text: v, style: ts(20, w: FontWeight.w800, c: _gold)));
+        spans.add(
+            TextSpan(text: v, style: ts(20, w: FontWeight.w800, c: _gold)));
         continue;
       }
       final sp = text.lastIndexOf(' ');
@@ -999,8 +999,8 @@ class _SettlementScreenState extends State<SettlementScreen>
       }
       spans.add(TextSpan(
           text: v,
-          style: ts(20,
-              w: FontWeight.w800, c: rival ? C.rival : Colors.white)));
+          style:
+              ts(20, w: FontWeight.w800, c: rival ? C.rival : Colors.white)));
     }
     return FittedBox(
       fit: BoxFit.scaleDown,
@@ -1432,7 +1432,9 @@ class _SettlementScreenState extends State<SettlementScreen>
     final lineSum = r.mine.fold(0, (s, l) => s + l.total);
     final bonusNames = {
       for (final b in r.bonuses)
-        b.relic != null ? relicDefs[b.relic!]!.name : b.label.split(' · ').first,
+        b.relic != null
+            ? relicDefs[b.relic!]!.name
+            : b.label.split(' · ').first,
     }.join(' · ');
     Widget row(String label, String val, Color dot, Color fg,
         {bool total = false}) {
@@ -1466,8 +1468,7 @@ class _SettlementScreenState extends State<SettlementScreen>
           color: Colors.white.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(14)),
       child: Column(children: [
-        row('내 줄 ${r.mine.length}개', '+$lineSum', C.primary,
-            Colors.white),
+        row('내 줄 ${r.mine.length}개', '+$lineSum', C.primary, Colors.white),
         const SizedBox(height: 6),
         row(
             bonusNames.isEmpty ? '보너스' : '보너스 · $bonusNames',

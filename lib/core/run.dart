@@ -4,83 +4,13 @@ import 'board.dart';
 import 'relics.dart';
 import 'rival_ai.dart';
 import 'scoring.dart';
+import 'stages.dart';
 import 'stones.dart';
 
-class StageDef {
-  const StageDef({
-    required this.number,
-    required this.shapeLabel,
-    required this.boardLabel,
-    required this.build,
-    required this.rivalPerTurn,
-    required this.strength,
-    required this.baseTarget,
-    required this.obstacle,
-  });
+export 'stages.dart';
 
-  final int number;
-  final String shapeLabel;
-  final String boardLabel;
-  final Board Function() build;
-  final int rivalPerTurn;
-  final RivalStrength strength;
-
-  /// 18급 기준 목표 점수. 급수가 오를수록 커진다.
-  final int baseTarget;
-  final String obstacle;
-
-  String get strengthLabel => switch (strength) {
-        RivalStrength.weak => '약함',
-        RivalStrength.normal => '보통',
-        RivalStrength.strong => '강함',
-      };
-}
-
-/// 스테이지 = 독립된 한 판 (36 / 45 / 48칸, 한 판 약 17 / 22 / 24턴).
-/// 스테이지를 깨면 다음 스테이지가 열린다. 유물은 판 안에서 5수마다 고른다.
-/// 목표 점수는 tool/simulate.dart (유물 무작위 선택 봇)로 잡음.
-final List<StageDef> stageDefs = [
-  StageDef(
-    number: 1,
-    shapeLabel: '기본 판',
-    boardLabel: '6×6 · 36칸',
-    build: () => Board.square(6),
-    rivalPerTurn: 1,
-    strength: RivalStrength.weak,
-    baseTarget: 130,
-    obstacle: '없음',
-  ),
-  StageDef(
-    number: 2,
-    shapeLabel: '잠긴 칸',
-    boardLabel: '7×7 · 잠긴 칸 4개',
-    build: () => Board.square(7, locks: const [(1, 1), (5, 1), (1, 5), (5, 5)]),
-    rivalPerTurn: 1,
-    strength: RivalStrength.weak,
-    baseTarget: 280,
-    obstacle: '잠긴 칸 4개',
-  ),
-  StageDef(
-    number: 3,
-    shapeLabel: '십자 판',
-    boardLabel: '8×8 · 모서리 없음 · 48칸',
-    build: () => Board.cross(8, 2),
-    rivalPerTurn: 1,
-    strength: RivalStrength.normal,
-    baseTarget: 620,
-    obstacle: '없음',
-  ),
-];
-
-/// 스테이지별 등급 확률 (T1, T2, T3, T4).
-const Map<int, List<int>> tierOdds = {
-  1: [72, 22, 6, 0],
-  2: [55, 30, 12, 3],
-  3: [42, 33, 18, 7],
-};
-
+/// 기본 리롤 수 (스테이지마다 다를 수 있음).
 const int rerollsPerStage = 3;
-const int shopSize = 3;
 
 /// 시한폭탄돌이 터지기까지 내 턴 수.
 const int timeBombTurns = 4;
@@ -93,10 +23,14 @@ int targetFor(StageDef s, int rank) =>
 
 class PlaceOutcome {
   PlaceOutcome(
-      {required this.turnDone,
+      {required this.cell,
+      required this.turnDone,
       this.bombRemoved,
       this.effectCells = const [],
       this.exploded = const []});
+
+  /// 실제로 돌이 놓인 칸 (중력 판에서는 누른 칸과 다를 수 있음).
+  final int cell;
 
   /// 고른 돌을 다 두어서 라이벌 차례로 넘어가는지.
   final bool turnDone;
@@ -126,7 +60,7 @@ class StageState {
   List<StoneKind> shop;
   bool locked = false;
   int selected = 0;
-  int rerollsLeft = rerollsPerStage;
+  late int rerollsLeft = def.rerolls;
   int turn = 1;
 
   /// 쌍돌처럼 연속으로 둘 때 남은 개수 (0이면 상점에서 고를 수 있음).
@@ -141,7 +75,10 @@ class StageState {
   int snowballs = 0;
 
   /// 상점 칸마다 잠근 채 기다린 턴 수 (인내돌).
-  List<int> shopAge = List.filled(shopSize, 0);
+  late List<int> shopAge = List.filled(def.shopSize, 0);
+
+  /// 이끼로 막 잠긴 칸 (연출용).
+  List<int> lastMoss = [];
 
   /// 라이벌이 둔 칸 (시간 여행).
   final List<int> rivalHistory = [];
@@ -150,7 +87,8 @@ class StageState {
   bool get inMultiPlacement => pending > 0;
 
   /// 지금 두려는 돌 (연속 두기 중이면 기본돌).
-  StoneKind get kindToPlace => inMultiPlacement ? StoneKind.basic : selectedKind;
+  StoneKind get kindToPlace =>
+      inMultiPlacement ? StoneKind.basic : selectedKind;
 }
 
 /// 한 판(스테이지 하나)의 진행. 유물은 이 판 안에서만 유지된다.
@@ -171,7 +109,7 @@ class RunState {
   /// 상점 등급 확률.
   /// 고급 상점: 1등급 30%p를 2·3등급으로. 행운의 주머니: 1등급 10%p를 3·4등급으로.
   List<int> get odds {
-    final o = List.of(tierOdds[stageDef.number]!);
+    final o = tierOddsFor(stageDef.number);
     if (relics.contains(Relic.luxury)) {
       final shift = min(30, o[0]);
       o[0] -= shift;
@@ -213,14 +151,97 @@ class RunState {
   }
 
   List<StoneKind> drawShop({int minTier = 1}) =>
-      [for (var i = 0; i < shopSize; i++) drawStone(minTier: minTier)];
+      [for (var i = 0; i < stageDef.shopSize; i++) drawStone(minTier: minTier)];
 
-  StageState startStage() => StageState(
-        def: stageDef,
-        board: stageDef.build(),
-        target: targetFor(stageDef, rank),
-        shop: drawShop(),
-      );
+  StageState startStage() {
+    final b = stageDef.build()
+      ..wrapX = stageDef.has(StageRule.wrap)
+      ..rivalScale = stageDef.rivalScale;
+    return StageState(
+      def: stageDef,
+      board: b,
+      target: targetFor(stageDef, rank),
+      shop: drawShop(),
+    );
+  }
+
+  /// 라이벌(과 바리케이드)이 둘 수 있는 빈칸. 중력 판은 바닥에 닿은 칸만.
+  List<int> rivalCandidates(StageState s) {
+    final b = s.board;
+    return s.def.has(StageRule.gravity)
+        ? [
+            for (final i in b.empties)
+              if (b.resting(i)) i
+          ]
+        : b.empties;
+  }
+
+  void _settle(StageState s) {
+    if (s.def.has(StageRule.gravity)) s.board.settle();
+  }
+
+  /// 중력 판에서 이 칸을 누르면 실제로 놓이는 칸.
+  int targetCell(StageState s, int cell) =>
+      s.def.has(StageRule.gravity) && s.board.cells[cell] == Cell.empty
+          ? s.board.dropTarget(cell)
+          : cell;
+
+  /// 금수: 내 돌을 두면 3목 이상 줄이 두 방향 이상 생기는 칸.
+  bool _makesDouble(Board b, int cell) {
+    final x = b.xOf(cell), y = b.yOf(cell);
+    var lines = 0;
+    for (final (dx, dy) in Scorer.dirs) {
+      var n = 1;
+      for (final sgn in const [1, -1]) {
+        var cx = x + dx * sgn, cy = y + dy * sgn;
+        while (b.at(cx, cy) == Cell.mine && n < b.maxRun) {
+          n++;
+          cx += dx * sgn;
+          cy += dy * sgn;
+        }
+      }
+      if (n >= 3) lines++;
+    }
+    return lines >= 2;
+  }
+
+  /// 금수로 막힌 칸인지. 둘 곳이 전부 금수면 풀어 준다.
+  bool isForbidden(StageState s, int cell) {
+    if (!s.def.has(StageRule.renju)) return false;
+    final b = s.board;
+    if (!_makesDouble(b, cell)) return false;
+    for (final i in b.empties) {
+      final t = targetCell(s, i);
+      if (!_makesDouble(b, t)) return true;
+    }
+    return false;
+  }
+
+  /// 내 턴과 라이벌 턴이 끝난 뒤. 이끼가 번질 차례면 번진 칸을 돌려준다.
+  List<int> endTurn(StageState s) {
+    s.lastMoss = [];
+    if (!s.def.has(StageRule.moss) || s.turn % s.def.mossEvery != 0) {
+      return const [];
+    }
+    final b = s.board;
+    if (b.empties.length <= 2) return const [];
+    final locks = [
+      for (var i = 0; i < b.cells.length; i++)
+        if (b.cells[i] == Cell.lock) i
+    ];
+    final cands = <int>{};
+    for (final l in locks) {
+      final x = b.xOf(l), y = b.yOf(l);
+      for (final (nx, ny) in [(x + 1, y), (x - 1, y), (x, y + 1), (x, y - 1)]) {
+        if (b.at(nx, ny) == Cell.empty) cands.add(b.indexAt(nx, ny));
+      }
+    }
+    final list = cands.isEmpty ? b.empties : cands.toList();
+    final t = list[rng.nextInt(list.length)];
+    b.cells[t] = Cell.lock;
+    s.lastMoss = [t];
+    return [t];
+  }
 
   /// 고를 유물 3개. 해당 등급에서 먼저 뽑고, 모자라면 다른 등급으로 채운다.
   List<Relic> offerRelics(RelicGrade grade) {
@@ -247,6 +268,7 @@ class RunState {
           b.clear(t);
           removed.add(t);
         }
+        _settle(s);
         return removed;
       case Relic.firstStrike:
         final t = _longestRivalStone(b);
@@ -256,7 +278,7 @@ class RunState {
       case Relic.barricade:
         final cells = <int>[];
         for (var k = 0; k < 2; k++) {
-          final t = _rivalWant(b, b.empties);
+          final t = _rivalWant(b, rivalCandidates(s));
           if (t == null || b.empties.length <= 1) break;
           b.cells[t] = Cell.lock;
           cells.add(t);
@@ -265,7 +287,7 @@ class RunState {
       case Relic.reinforce:
         s.shop = drawShop(minTier: 2);
         s.selected = 0;
-        s.shopAge = List.filled(shopSize, 0);
+        s.shopAge = List.filled(s.def.shopSize, 0);
       case Relic.timeTravel:
         final undone = <int>[];
         while (undone.length < 3 && s.rivalHistory.isNotEmpty) {
@@ -275,6 +297,7 @@ class RunState {
             undone.add(t);
           }
         }
+        _settle(s);
         return undone;
       default:
         break;
@@ -321,7 +344,7 @@ class RunState {
 
   void toggleLock(StageState s) {
     s.locked = !s.locked;
-    if (!s.locked) s.shopAge = List.filled(shopSize, 0);
+    if (!s.locked) s.shopAge = List.filled(s.def.shopSize, 0);
   }
 
   bool reroll(StageState s) {
@@ -329,7 +352,7 @@ class RunState {
     s.rerollsLeft--;
     s.shop = drawShop();
     s.selected = 0;
-    s.shopAge = List.filled(shopSize, 0);
+    s.shopAge = List.filled(s.def.shopSize, 0);
     return true;
   }
 
@@ -337,7 +360,7 @@ class RunState {
   /// 다리돌은 잠긴 칸, 유령돌은 라이벌 돌 위에도 둘 수 있다.
   bool canPlace(StageState s, int cell) {
     final c = s.board.cells[cell];
-    if (c == Cell.empty) return true;
+    if (c == Cell.empty) return !isForbidden(s, targetCell(s, cell));
     final k = s.kindToPlace;
     if (k == StoneKind.bridge) return c == Cell.lock;
     if (k == StoneKind.ghost) return c == Cell.rival;
@@ -348,6 +371,7 @@ class RunState {
   PlaceOutcome? place(StageState s, int cell) {
     final b = s.board;
     if (!canPlace(s, cell)) return null;
+    cell = targetCell(s, cell);
     if (!s.inMultiPlacement) {
       s.placing = s.selectedKind;
       s.pending = stoneDefs[s.placing]!.placements;
@@ -402,7 +426,7 @@ class RunState {
         final x = b.xOf(cell), y = b.yOf(cell);
         final around = [
           for (final (nx, ny) in b.neighbors8(x, y))
-            if (b.at(nx, ny) == Cell.empty) b.index(nx, ny)
+            if (b.at(nx, ny) == Cell.empty) b.indexAt(nx, ny)
         ];
         // 마지막 빈칸은 잠그지 않는다 (판이 끝나야 하므로 상관없지만 내 칸을 남김).
         final t = _rivalWant(b, around);
@@ -414,7 +438,7 @@ class RunState {
         final x = b.xOf(cell), y = b.yOf(cell);
         for (final (nx, ny) in b.neighbors8(x, y)) {
           if (b.at(nx, ny) == Cell.rival) {
-            final i = b.index(nx, ny);
+            final i = b.indexAt(nx, ny);
             b.takeAsMine(i, StoneKind.basic, s.turn);
             effects.add(i);
           }
@@ -429,6 +453,7 @@ class RunState {
         break;
     }
 
+    if (removed != null) _settle(s);
     final done = s.pending <= 0 || b.isFull;
     var exploded = const <int>[];
     if (done) {
@@ -436,17 +461,20 @@ class RunState {
       s.placing = null;
       if (s.locked) {
         s.shopAge = [
-          for (var k = 0; k < shopSize; k++) k == s.selected ? 0 : s.shopAge[k] + 1
+          for (var k = 0; k < s.def.shopSize; k++)
+            k == s.selected ? 0 : s.shopAge[k] + 1
         ];
         s.shop = List.of(s.shop)..[s.selected] = drawStone();
       } else {
-        s.shopAge = List.filled(shopSize, 0);
+        s.shopAge = List.filled(s.def.shopSize, 0);
         s.shop = drawShop();
       }
       s.selected = 0;
       exploded = _tickTimeBombs(s);
+      if (exploded.isNotEmpty) _settle(s);
     }
     return PlaceOutcome(
+        cell: cell,
         turnDone: done,
         bombRemoved: removed,
         effectCells: effects,
@@ -464,7 +492,7 @@ class RunState {
       for (final (nx, ny) in b.neighbors8(x, y)) {
         final c = b.at(nx, ny);
         if (c == Cell.mine || c == Cell.rival) {
-          final j = b.index(nx, ny);
+          final j = b.indexAt(nx, ny);
           b.clear(j);
           out.add(j);
         }
@@ -482,7 +510,7 @@ class RunState {
       for (final sgn in const [1, -1]) {
         var n = 0;
         var cx = x + dx * sgn, cy = y + dy * sgn;
-        while (b.at(cx, cy) == Cell.rival) {
+        while (b.at(cx, cy) == Cell.rival && n < b.maxRun) {
           n++;
           cx += dx * sgn;
           cy += dy * sgn;
@@ -504,7 +532,7 @@ class RunState {
       for (final (dx, dy) in Scorer.dirs) {
         for (final sgn in const [1, -1]) {
           var cx = nx + dx * sgn, cy = ny + dy * sgn;
-          while (b.at(cx, cy) == Cell.rival) {
+          while (b.at(cx, cy) == Cell.rival && len < b.maxRun * 8) {
             len++;
             cx += dx * sgn;
             cy += dy * sgn;
@@ -513,15 +541,17 @@ class RunState {
       }
       if (len > bestLen) {
         bestLen = len;
-        best = b.index(nx, ny);
+        best = b.indexAt(nx, ny);
       }
     }
     return best;
   }
 
   /// 라이벌 한 수. 둘 곳이 없으면 null.
-  int? rivalMove(StageState s, RivalAI ai) {
-    final m = ai.chooseMove(s.board, s.def.strength);
+  /// 한 턴에 여러 개 두는 스테이지에서 두 번째부터(extra)는 약하게 둔다.
+  int? rivalMove(StageState s, RivalAI ai, {bool extra = false}) {
+    final m = ai.chooseMove(s.board,
+        extra ? RivalStrength.weak : s.def.strength, rivalCandidates(s));
     if (m == null) return null;
     s.board.cells[m] = Cell.rival;
     s.rivalHistory.add(m);

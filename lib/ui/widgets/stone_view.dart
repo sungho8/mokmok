@@ -234,7 +234,8 @@ class _StonePainter extends CustomPainter {
       ..style = PaintingStyle.stroke
       ..strokeWidth = max(1.2, s * 0.05)
       ..strokeCap = StrokeCap.round;
-    final rect = Rect.fromCircle(center: Offset(s / 2, s / 2), radius: s * 0.38);
+    final rect =
+        Rect.fromCircle(center: Offset(s / 2, s / 2), radius: s * 0.38);
     const n = 10;
     for (var k = 0; k < n; k++) {
       canvas.drawArc(rect, k * 2 * pi / n, pi / n * 0.9, false, p);

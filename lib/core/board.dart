@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'stones.dart';
 
 /// 칸의 상태. hole(구멍)과 lock(잠긴 칸)은 둘 수 없고 줄을 끊는다.
@@ -13,6 +15,12 @@ class Board {
   final int width;
   final int height;
   final List<Cell> cells;
+
+  /// 좌우 연결 판: 오른쪽 끝과 왼쪽 끝이 이어진다.
+  bool wrapX = false;
+
+  /// 라이벌 줄 감점 배율 (라이벌이 한 턴에 여러 개 두는 스테이지).
+  double rivalScale = 1;
 
   /// 내 돌이 놓인 칸의 돌 종류. (라이벌 돌은 모두 일반 돌)
   final Map<int, StoneKind> kinds;
@@ -53,6 +61,22 @@ class Board {
     return b;
   }
 
+  /// 문자 판. '.' 빈칸, '#' 구멍, 'L' 잠긴 칸, 'R' 처음부터 있는 라이벌 돌.
+  factory Board.mask(List<String> rows) {
+    final b = Board.blank(rows.first.length, rows.length);
+    for (var y = 0; y < rows.length; y++) {
+      for (var x = 0; x < rows[y].length; x++) {
+        b.cells[b.index(x, y)] = switch (rows[y][x]) {
+          '#' => Cell.hole,
+          'L' => Cell.lock,
+          'R' => Cell.rival,
+          _ => Cell.empty,
+        };
+      }
+    }
+    return b;
+  }
+
   /// 7×7에서 네 모서리 2×2를 뺀 십자 판 (33칸).
   factory Board.cross7() => Board.cross(7, 2);
 
@@ -62,7 +86,22 @@ class Board {
 
   bool inside(int x, int y) => x >= 0 && y >= 0 && x < width && y < height;
 
-  Cell at(int x, int y) => inside(x, y) ? cells[index(x, y)] : Cell.hole;
+  /// 좌우 연결 판이면 x를 판 안으로 감는다.
+  int wrap(int x) => wrapX ? x % width : x;
+
+  /// 좌우 연결을 반영한 칸 번호 (판 밖이면 -1).
+  int indexAt(int x, int y) {
+    final wx = wrap(x);
+    return inside(wx, y) ? index(wx, y) : -1;
+  }
+
+  Cell at(int x, int y) {
+    final wx = wrap(x);
+    return inside(wx, y) ? cells[index(wx, y)] : Cell.hole;
+  }
+
+  /// 같은 방향으로 이어 셀 때 넘지 않을 최대 길이 (좌우 연결 판에서 무한 반복 방지).
+  int get maxRun => max(width, height);
 
   /// 판 바깥, 구멍, 잠긴 칸.
   bool isWall(int x, int y) {
@@ -146,6 +185,57 @@ class Board {
     }
   }
 
+  // ── 중력 ──
+
+  bool _block(int x, int y) {
+    final c = at(x, y);
+    return c == Cell.hole || c == Cell.lock;
+  }
+
+  /// 중력 판: 이 칸에 두면 실제로 떨어지는 칸 (아래가 빈칸이면 계속 내려감).
+  int dropTarget(int i) {
+    var x = xOf(i), y = yOf(i);
+    while (y + 1 < height && at(x, y + 1) == Cell.empty) {
+      y++;
+    }
+    return index(x, y);
+  }
+
+  /// 중력 판에서 돌이 멈춰 있을 수 있는 빈칸 (바로 아래가 판 끝·벽·돌).
+  bool resting(int i) {
+    final x = xOf(i), y = yOf(i);
+    return cells[i] == Cell.empty &&
+        (y + 1 >= height || at(x, y + 1) != Cell.empty);
+  }
+
+  /// 돌이 빠진 뒤 위에 있던 돌을 아래로 떨어뜨린다. 구멍·잠긴 칸은 바닥 역할.
+  void settle() {
+    for (var x = 0; x < width; x++) {
+      var floor = height - 1;
+      for (var y = height - 1; y >= 0; y--) {
+        if (_block(x, y)) {
+          floor = y - 1;
+          continue;
+        }
+        final i = index(x, y);
+        final c = cells[i];
+        if (c == Cell.empty) continue;
+        if (y != floor) {
+          final j = index(x, floor);
+          cells[j] = c;
+          cells[i] = Cell.empty;
+          for (final m in [kinds, placedAt, tags]) {
+            final v = (m as Map).remove(i);
+            if (v != null) m[j] = v;
+          }
+        }
+        floor--;
+      }
+    }
+  }
+
   Board copy() => Board._(width, height, List<Cell>.of(cells),
-      Map<int, StoneKind>.of(kinds), Map.of(placedAt), Map.of(tags));
+      Map<int, StoneKind>.of(kinds), Map.of(placedAt), Map.of(tags))
+    ..wrapX = wrapX
+    ..rivalScale = rivalScale;
 }

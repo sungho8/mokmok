@@ -58,14 +58,26 @@ class HomeScreen extends StatelessWidget {
           const SizedBox(height: 16),
           _howTo(),
           const Spacer(flex: 3),
-          Text('스테이지 고르기', style: ts(15, w: FontWeight.w800)),
-          const SizedBox(height: 8),
           Row(children: [
-            for (var i = 0; i < stageDefs.length; i++) ...[
-              if (i > 0) const SizedBox(width: 8),
-              Expanded(child: _stageTile(i)),
-            ],
+            Text('스테이지 고르기', style: ts(15, w: FontWeight.w800)),
+            const Spacer(),
+            Text(
+                '${c.progress.maxCleared.clamp(0, stageDefs.length)} / ${stageDefs.length} 클리어',
+                style: ts(13, w: FontWeight.w400, c: C.muted)),
           ]),
+          const SizedBox(height: 8),
+          for (var row = 0; row < stageDefs.length; row += 5) ...[
+            if (row > 0) const SizedBox(height: 6),
+            Row(children: [
+              for (var i = row; i < row + 5; i++) ...[
+                if (i > row) const SizedBox(width: 6),
+                Expanded(
+                    child: i < stageDefs.length
+                        ? _stageTile(i)
+                        : const SizedBox.shrink()),
+              ],
+            ]),
+          ],
         ],
       ),
     );
@@ -75,40 +87,55 @@ class HomeScreen extends StatelessWidget {
     final def = stageDefs[i];
     final open = c.isStageOpen(i);
     final cleared = i < c.progress.maxCleared;
-    final target = targetFor(def, c.progress.rank);
+    final current = open && !cleared;
+    final bg = current
+        ? C.primary
+        : cleared
+            ? C.primarySoft
+            : C.surface;
+    final fg = current
+        ? C.onPrimary
+        : cleared
+            ? C.primaryInk
+            : C.muted;
     return Opacity(
-      opacity: open ? 1 : 0.5,
+      opacity: open ? 1 : 0.55,
       child: Material(
-        color: open ? C.primary : C.surface,
-        borderRadius: BorderRadius.circular(16),
+        color: bg,
+        borderRadius: BorderRadius.circular(12),
         child: InkWell(
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(12),
           onTap: open ? () => c.startStage(i) : null,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 12, 12, 14),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(children: [
-                  Text('${def.number}',
-                      style: ts(24,
-                          w: FontWeight.w800, c: open ? C.onPrimary : C.muted)),
-                  const Spacer(),
-                  if (!open)
-                    const Icon(Icons.lock_rounded, size: 18, color: C.muted)
-                  else if (cleared)
-                    const Icon(Icons.check_circle_rounded,
-                        size: 18, color: C.onPrimary),
-                ]),
-                const SizedBox(height: 6),
-                Text(def.shapeLabel,
-                    style: ts(14, c: open ? C.onPrimary : C.muted)),
-                const SizedBox(height: 2),
-                Text(open ? '목표 $target' : '${def.number - 1} 클리어 시',
-                    style: ts(12,
-                        w: FontWeight.w400, c: open ? C.onPrimary : C.muted)),
-              ],
-            ),
+          child: Container(
+            height: 50,
+            decoration: def.boss
+                ? BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: C.rival, width: 2))
+                : null,
+            child: Stack(children: [
+              Center(
+                child: Text('${def.number}',
+                    style: ts(18, w: FontWeight.w800, c: fg)),
+              ),
+              Positioned(
+                right: 4,
+                top: 3,
+                child: !open
+                    ? const Icon(Icons.lock_rounded, size: 11, color: C.muted)
+                    : cleared
+                        ? const Icon(Icons.check_rounded,
+                            size: 12, color: C.primaryInk)
+                        : const SizedBox.shrink(),
+              ),
+              if (def.boss)
+                const Positioned(
+                  left: 4,
+                  top: 3,
+                  child: Icon(Icons.local_fire_department_rounded,
+                      size: 12, color: C.rival),
+                ),
+            ]),
           ),
         ),
       ),

@@ -83,7 +83,7 @@ class _GameScreenState extends State<GameScreen> {
             lines: [...live.mine, ...live.rival],
             lastPlaced: s.lastPlaced,
             lastRival: s.lastRival,
-            lastBombed: s.lastBombed,
+            lastBombed: s.lastMoss.isNotEmpty ? s.lastMoss.first : s.lastBombed,
             enabled: !c.busy,
             onTap: c.tapCell,
             canTapCell: (i) => c.run!.canPlace(s, i),
@@ -111,7 +111,13 @@ class _GameScreenState extends State<GameScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text('스테이지 ${s.def.number}', style: ts(17, w: FontWeight.w800)),
-                Text('${s.turn}수째 · 유물까지 ${turnsUntilRelic(s.turn)}수',
+                Text(
+                    [
+                      '${s.turn}수째 · 유물까지 ${turnsUntilRelic(s.turn)}수',
+                      if (s.def.featureLabel.isNotEmpty) s.def.featureLabel,
+                    ].join(' · '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: ts(12, w: FontWeight.w400, c: C.muted)),
               ],
             ),

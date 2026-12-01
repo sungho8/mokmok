@@ -25,7 +25,7 @@ class RivalAI {
     var open = 0;
     for (final s in const [1, -1]) {
       var cx = x + dx * s, cy = y + dy * s;
-      while (b.at(cx, cy) == owner) {
+      while (b.at(cx, cy) == owner && n < b.maxRun) {
         n++;
         cx += dx * s;
         cy += dy * s;
@@ -54,15 +54,15 @@ class RivalAI {
     var n = 0;
     for (final (nx, ny) in b.neighbors8(b.xOf(i), b.yOf(i))) {
       if (b.at(nx, ny) == Cell.mine &&
-          b.kinds[b.index(nx, ny)] == StoneKind.decoy) {
+          b.kinds[b.indexAt(nx, ny)] == StoneKind.decoy) {
         n++;
       }
     }
     return 250.0 * n;
   }
 
-  int? chooseMove(Board b, RivalStrength strength) {
-    final empties = b.empties;
+  int? chooseMove(Board b, RivalStrength strength, [List<int>? cands]) {
+    final empties = cands ?? b.empties;
     if (empties.isEmpty) return null;
     final (att, def, noise) = switch (strength) {
       RivalStrength.weak => (0.6, 1.0, 300.0),

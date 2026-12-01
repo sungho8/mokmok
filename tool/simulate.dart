@@ -33,8 +33,8 @@ int _bestCell(RunState run, StageState s, Random rng) {
   return best!;
 }
 
-Relic _pickRelic(RunState run, StageState s, List<Relic> offer, Random rng,
-    bool random) {
+Relic _pickRelic(
+    RunState run, StageState s, List<Relic> offer, Random rng, bool random) {
   if (random) return offer[rng.nextInt(offer.length)];
   Relic? best;
   var bestV = double.negativeInfinity;
@@ -63,14 +63,26 @@ Relic _pickRelic(RunState run, StageState s, List<Relic> offer, Random rng,
   return best!;
 }
 
+/// 스테이지별로 바라는 봇 통과율. 1스테이지 90% → 30스테이지 45%로 서서히 내려가고
+/// 보스(5의 배수)는 8%p 더 낮다.
+double keepRate(int n) {
+  final base = 0.90 - (n - 1) * (0.45 / 29);
+  return n % 5 == 0 ? base - 0.08 : base;
+}
+
 void main(List<String> args) {
   final games = args.isEmpty ? 200 : int.parse(args.first);
   final random = args.contains('random');
   // full 을 붙이면 모든 돌이 해금된 상태로 돌린다.
-  final pool = args.contains('full')
-      ? [...starterPool, ...unlockOrder]
-      : starterPool;
-  for (var si = 0; si < stageDefs.length; si++) {
+  // 숫자 두 개를 더 주면 그 범위 스테이지만 (예: 200 4 10).
+  final nums = args.map(int.tryParse).whereType<int>().toList();
+  final from = nums.length > 1 ? nums[1] - 1 : 0;
+  final to = nums.length > 2 ? nums[2] : stageDefs.length;
+  for (var si = from; si < to; si++) {
+    // 스테이지 N에 온 사람은 적어도 N−1판을 끝냈으니 4×(N−1)종이 해금돼 있다.
+    final pool = args.contains('full')
+        ? [...starterPool, ...unlockOrder]
+        : [...starterPool, ...unlockOrder.take(unlocksPerGame * si)];
     final totals = <int>[];
     final turns = <int>[];
     var picks = 0;
@@ -87,8 +99,8 @@ void main(List<String> args) {
         // 둘 곳이 없는 돌(다리·유령)이면 기본 순서로 다른 돌을 고른다.
         if (!List.generate(s.board.cells.length, (i) => i)
             .any((i) => run.canPlace(s, i))) {
-          s.selected = s.shop.indexWhere((k) =>
-              k != StoneKind.bridge && k != StoneKind.ghost);
+          s.selected = s.shop
+              .indexWhere((k) => k != StoneKind.bridge && k != StoneKind.ghost);
           if (s.selected < 0) {
             s.shop = [StoneKind.basic, ...s.shop.skip(1)];
             s.selected = 0;
@@ -99,8 +111,9 @@ void main(List<String> args) {
           done = run.place(s, _bestCell(run, s, rng))!.turnDone;
         }
         for (var k = 0; k < s.def.rivalPerTurn; k++) {
-          if (run.rivalMove(s, ai) == null) break;
+          if (run.rivalMove(s, ai, extra: k > 0) == null) break;
         }
+        run.endTurn(s);
         final grade = relicGradeAfterTurn(s.turn);
         s.turn++;
         if (grade != null && !s.board.isFull) {
@@ -118,13 +131,13 @@ void main(List<String> args) {
     int q(double p) => totals[((totals.length - 1) * p).round()];
     final target = targetFor(stageDefs[si], 18);
     final pass = totals.where((t) => t >= target).length / totals.length;
-    // 유물 넣기 전 통과율(90/81/52%)을 유지하는 목표.
-    const keep = [0.90, 0.81, 0.52];
-    final suggested = q(1 - keep[si]);
-    print('스테이지 ${si + 1}: 평균 턴 ${(turns.reduce((a, b) => a + b) / turns.length).toStringAsFixed(1)}'
+    final keep = keepRate(si + 1);
+    final suggested = (q(1 - keep) / 10).round() * 10;
+    print(
+        '스테이지 ${si + 1}: 평균 턴 ${(turns.reduce((a, b) => a + b) / turns.length).toStringAsFixed(1)}'
         ' · 점수 p25/p50/p75 = ${q(.25)}/${q(.5)}/${q(.75)}'
         ' · 유물 ${(picks / games).toStringAsFixed(1)}개'
         ' · 목표 $target 통과율 ${(pass * 100).toStringAsFixed(0)}%'
-        ' · 통과율 ${(keep[si] * 100).round()}% 유지 목표 ≈ $suggested');
+        ' · 통과율 ${(keep * 100).round()}% 목표 ≈ $suggested');
   }
 }

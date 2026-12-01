@@ -376,7 +376,20 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
     } else if (c == Cell.rival) {
       stone = StoneView(kind: StoneKind.basic, size: size * 0.78, rival: true);
     }
-    if (stone == null) return SizedBox.square(dimension: size);
+    if (stone == null) {
+      // 금수 칸: 빈칸인데 둘 수 없으면 옅은 ×.
+      final forbidden = c == Cell.empty &&
+          widget.enabled &&
+          widget.canTapCell != null &&
+          !widget.canTapCell!(i);
+      return SizedBox.square(
+        dimension: size,
+        child: forbidden
+            ? Icon(Icons.close_rounded,
+                size: size * 0.5, color: C.rival.withValues(alpha: 0.45))
+            : null,
+      );
+    }
 
     final isNew = i == widget.lastPlaced || widget.lastRival.contains(i);
     if (isNew) {
@@ -426,8 +439,22 @@ class _Geo {
       );
 }
 
-(Offset, Offset) _ends(Board b, _Geo g, LineResult l) =>
-    (g.center(b, l.line.cells.first), g.center(b, l.line.cells.last));
+/// 줄 양 끝 화면 좌표. 좌우 연결 판에서 끊겨 보이는 줄은 가장 긴 조각만 잇는다.
+(Offset, Offset) _ends(Board b, _Geo g, LineResult l) {
+  final cells = l.line.cells;
+  var bestS = 0, bestE = 0, s = 0;
+  for (var k = 1; k <= cells.length; k++) {
+    final cut =
+        k == cells.length || (b.xOf(cells[k]) - b.xOf(cells[k - 1])).abs() > 1;
+    if (!cut) continue;
+    if (k - 1 - s > bestE - bestS) {
+      bestS = s;
+      bestE = k - 1;
+    }
+    s = k;
+  }
+  return (g.center(b, cells[bestS]), g.center(b, cells[bestE]));
+}
 
 /// 돌 밑에 깔리는 빛줄기.
 class _BeamPainter extends CustomPainter {
@@ -555,12 +582,14 @@ class _BeamPainter extends CustomPainter {
             a,
             b,
             Paint()
-              ..color =
-                  goldShimmer(t * 2, s: 0.8).withValues(alpha: 0.55 + 0.3 * pulse)
+              ..color = goldShimmer(t * 2, s: 0.8)
+                  .withValues(alpha: 0.55 + 0.3 * pulse)
               ..strokeWidth = s * 1.05 * boost
               ..strokeCap = cap
               ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.3));
-        final colors = [for (var k = 0; k < 7; k++) goldShimmer(t * 1.5 + k / 6)];
+        final colors = [
+          for (var k = 0; k < 7; k++) goldShimmer(t * 1.5 + k / 6)
+        ];
         canvas.drawLine(
             a,
             b,
