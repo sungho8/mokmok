@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'board.dart';
 import 'scoring.dart';
+import 'stones.dart';
 
 enum RivalStrength { weak, normal, strong }
 
@@ -48,6 +49,18 @@ class RivalAI {
     return s;
   }
 
+  /// 미끼돌 옆 칸은 라이벌이 끌린다.
+  static double _lure(Board b, int i) {
+    var n = 0;
+    for (final (nx, ny) in b.neighbors8(b.xOf(i), b.yOf(i))) {
+      if (b.at(nx, ny) == Cell.mine &&
+          b.kinds[b.index(nx, ny)] == StoneKind.decoy) {
+        n++;
+      }
+    }
+    return 250.0 * n;
+  }
+
   int? chooseMove(Board b, RivalStrength strength) {
     final empties = b.empties;
     if (empties.isEmpty) return null;
@@ -60,6 +73,7 @@ class RivalAI {
     var bestScore = double.negativeInfinity;
     for (final i in empties) {
       final v = evaluate(b, i, Cell.rival, Cell.mine, att: att, def: def) +
+          _lure(b, i) +
           rng.nextDouble() * noise;
       if (v > bestScore) {
         bestScore = v;

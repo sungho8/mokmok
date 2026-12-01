@@ -11,22 +11,18 @@ import 'package:mokmok/core/run.dart';
 import 'package:mokmok/core/scoring.dart';
 import 'package:mokmok/core/stones.dart';
 
-const _priority = [
-  StoneKind.mult,
-  StoneKind.five,
-  StoneKind.sibling,
-  StoneKind.siege,
-  StoneKind.four,
-  StoneKind.three,
-  StoneKind.twin,
-  StoneKind.bomb,
-  StoneKind.basic,
-];
+/// 봇은 등급이 높은 돌을 먼저 고른다 (같은 등급이면 상점 순서).
+int _rank(StoneKind k) => -stoneDefs[k]!.tier;
 
-int _bestCell(Board b, Random rng) {
+int _bestCell(RunState run, StageState s, Random rng) {
+  final b = s.board;
   int? best;
   var bestV = double.negativeInfinity;
-  for (final i in b.empties) {
+  final cands = [
+    for (var i = 0; i < b.cells.length; i++)
+      if (run.canPlace(s, i)) i
+  ];
+  for (final i in cands) {
     final v = RivalAI.evaluate(b, i, Cell.mine, Cell.rival, att: 1, def: 0.8) +
         rng.nextDouble() * 20;
     if (v > bestV) {
@@ -44,14 +40,21 @@ Relic _pickRelic(RunState run, StageState s, List<Relic> offer, Random rng,
   var bestV = double.negativeInfinity;
   for (final r in offer) {
     final b = s.board.copy();
-    if (r == Relic.ambush) {
-      // 대략: 라이벌 줄 점수가 줄어드는 만큼을 이득으로 본다.
+    var rerolls = s.rerollsLeft;
+    if (relicDefs[r]!.instant) {
+      // 즉시 유물은 복사한 판에 발동해 보고 예상 점수로 비교한다.
       final probe = RunState(rank: run.rank, pool: run.pool, seed: 1)
         ..stageIndex = run.stageIndex;
-      final ps = StageState(def: s.def, board: b, target: 0, shop: s.shop);
+      final ps = StageState(def: s.def, board: b, target: 0, shop: s.shop)
+        ..turn = s.turn
+        ..rivalHistory.addAll(s.rivalHistory);
       probe.takeRelic(ps, r);
+      rerolls = ps.rerollsLeft;
     }
-    final v = Scorer.score(b, {...run.relics, r}).total + rng.nextDouble();
+    final v = Scorer.score(b, {...run.relics, r},
+                target: s.target, rerollsLeft: rerolls)
+            .total +
+        rng.nextDouble();
     if (v > bestV) {
       bestV = v;
       best = r;
@@ -63,23 +66,37 @@ Relic _pickRelic(RunState run, StageState s, List<Relic> offer, Random rng,
 void main(List<String> args) {
   final games = args.isEmpty ? 200 : int.parse(args.first);
   final random = args.contains('random');
+  // full 을 붙이면 모든 돌이 해금된 상태로 돌린다.
+  final pool = args.contains('full')
+      ? [...starterPool, ...unlockOrder]
+      : starterPool;
   for (var si = 0; si < stageDefs.length; si++) {
     final totals = <int>[];
     final turns = <int>[];
     var picks = 0;
     for (var g = 0; g < games; g++) {
-      final run = RunState(rank: 18, pool: starterPool, seed: g * 31 + si);
+      final run = RunState(rank: 18, pool: pool, seed: g * 31 + si);
       run.stageIndex = si;
       final ai = RivalAI(Random(g));
       final rng = Random(g + 999);
       final s = run.startStage();
       while (!s.board.isFull) {
         final order = List.of(s.shop)
-          ..sort((a, c) => _priority.indexOf(a).compareTo(_priority.indexOf(c)));
+          ..sort((a, c) => _rank(a).compareTo(_rank(c)));
         s.selected = s.shop.indexOf(order.first);
+        // 둘 곳이 없는 돌(다리·유령)이면 기본 순서로 다른 돌을 고른다.
+        if (!List.generate(s.board.cells.length, (i) => i)
+            .any((i) => run.canPlace(s, i))) {
+          s.selected = s.shop.indexWhere((k) =>
+              k != StoneKind.bridge && k != StoneKind.ghost);
+          if (s.selected < 0) {
+            s.shop = [StoneKind.basic, ...s.shop.skip(1)];
+            s.selected = 0;
+          }
+        }
         var done = false;
         while (!done && !s.board.isFull) {
-          done = run.place(s, _bestCell(s.board, rng))!.turnDone;
+          done = run.place(s, _bestCell(run, s, rng))!.turnDone;
         }
         for (var k = 0; k < s.def.rivalPerTurn; k++) {
           if (run.rivalMove(s, ai) == null) break;
@@ -92,7 +109,9 @@ void main(List<String> args) {
           picks++;
         }
       }
-      totals.add(Scorer.score(s.board, run.relics).total);
+      totals.add(Scorer.score(s.board, run.relics,
+              target: s.target, rerollsLeft: s.rerollsLeft)
+          .total);
       turns.add(s.turn - 1);
     }
     totals.sort();

@@ -174,9 +174,9 @@ void main() {
 
     test('고급 상점: 1등급 확률을 2·3등급으로 옮긴다', () {
       final run = RunState(rank: 18, pool: starterPool, seed: 5);
-      expect(run.odds, [80, 20, 0]);
+      expect(run.odds, [72, 22, 6, 0]);
       run.relics.add(Relic.luxury);
-      expect(run.odds, [50, 35, 15]);
+      expect(run.odds, [42, 37, 21, 0]);
     });
   });
 

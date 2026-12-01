@@ -59,7 +59,7 @@ class GameController extends ChangeNotifier {
         if (kind != null) s.board.kinds[i] = kind;
       }
     }
-    result = Scorer.score(s.board, r.relics);
+    result = _score(s);
     lastPassed = result!.total >= s.target;
     for (final l in result!.mine) {
       bestLine = max(bestLine, l.total);
@@ -92,14 +92,17 @@ class GameController extends ChangeNotifier {
 
   // 결과 화면용
   int? endShortfall;
-  StoneKind? newlyUnlocked;
+  List<StoneKind> newlyUnlocked = const [];
   bool stageUnlocked = false;
   bool rankedUp = false;
   int bestLine = 0;
   int fives = 0;
 
   /// 실시간 예상 점수.
-  RoundResult get live => Scorer.score(stage!.board, run!.relics);
+  RoundResult get live => _score(stage!);
+
+  RoundResult _score(StageState s) => Scorer.score(s.board, run!.relics,
+      target: s.target, rerollsLeft: s.rerollsLeft);
 
   bool isStageOpen(int index) =>
       testMode || index <= progress.maxCleared.clamp(0, stageDefs.length - 1);
@@ -173,7 +176,7 @@ class GameController extends ChangeNotifier {
     final before = live;
     final out = run!.place(s, i);
     if (out == null) return;
-    _placeFx(before, bomb: out.bombRemoved != null);
+    _placeFx(before, bomb: out.hasEffect);
     s.lastRival = [];
     lastRelic = null;
     notifyListeners();
@@ -222,6 +225,7 @@ class GameController extends ChangeNotifier {
       s.lastRival = [];
       s.lastBombed = removed.last;
     }
+    s.lastPlaced = null;
     relicOffer = null;
     lastRelic = r;
     relicPickCount++;
@@ -274,7 +278,7 @@ class GameController extends ChangeNotifier {
     busy = true;
     notifyListeners();
     await Future<void>.delayed(const Duration(milliseconds: 450));
-    result = Scorer.score(stage!.board, run!.relics);
+    result = _score(stage!);
     lastPassed = result!.total >= stage!.target;
     for (final l in result!.mine) {
       bestLine = max(bestLine, l.total);
@@ -306,8 +310,7 @@ class GameController extends ChangeNotifier {
     }
     if (r.stageIndex + 1 > p.bestStage) p.bestStage = r.stageIndex + 1;
     if (result!.total > p.bestScore) p.bestScore = result!.total;
-    newlyUnlocked =
-        p.unlockedCount > before ? unlockOrder[p.unlockedCount - 1] : null;
+    newlyUnlocked = unlockOrder.sublist(before, p.unlockedCount);
     p.save();
     screen = Screen.result;
     notifyListeners();

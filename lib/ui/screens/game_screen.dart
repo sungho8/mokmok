@@ -86,6 +86,7 @@ class _GameScreenState extends State<GameScreen> {
             lastBombed: s.lastBombed,
             enabled: !c.busy,
             onTap: c.tapCell,
+            canTapCell: (i) => c.run!.canPlace(s, i),
           ),
           const Spacer(),
           _shopHeader(),
@@ -285,6 +286,7 @@ class _GameScreenState extends State<GameScreen> {
       duration: const Duration(milliseconds: 140),
       child: GestureDetector(
         onTap: disabled ? null : () => c.selectSlot(i),
+        onLongPress: () => _stoneInfo(kind),
         child: AnimatedContainer(
           duration: const Duration(milliseconds: 160),
           padding: const EdgeInsets.fromLTRB(6, 8, 6, 10),
@@ -318,6 +320,36 @@ class _GameScreenState extends State<GameScreen> {
             ],
           ),
         ),
+      ),
+    );
+  }
+
+  /// 길게 누르면 돌 효과 전체를 보여 준다.
+  void _stoneInfo(StoneKind kind) {
+    final d = stoneDefs[kind]!;
+    showDialog<void>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+        content: Column(mainAxisSize: MainAxisSize.min, children: [
+          StoneView(kind: kind, size: 56, cut: Colors.white),
+          const SizedBox(height: 12),
+          Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Text(d.name, style: ts(18, w: FontWeight.w800)),
+            const SizedBox(width: 8),
+            TierDots(d.tier),
+          ]),
+          const SizedBox(height: 8),
+          Text(d.effect,
+              textAlign: TextAlign.center,
+              style: ts(14, w: FontWeight.w400, c: C.muted, h: 1.45)),
+        ]),
+        actions: [
+          TextButton(
+              onPressed: () => Navigator.pop(ctx),
+              child: Text('닫기', style: ts(14, c: C.primaryInk))),
+        ],
       ),
     );
   }

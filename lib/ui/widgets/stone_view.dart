@@ -33,6 +33,48 @@ class StoneView extends StatelessWidget {
   }
 }
 
+const _glyphs = <StoneGlyph, IconData>{
+  StoneGlyph.wall: Icons.fence_rounded,
+  StoneGlyph.bridge: Icons.add_road_rounded,
+  StoneGlyph.mask: Icons.visibility_off_rounded,
+  StoneGlyph.flip: Icons.sync_rounded,
+  StoneGlyph.shield: Icons.shield_rounded,
+  StoneGlyph.magnet: Icons.call_merge_rounded,
+  StoneGlyph.thief: Icons.back_hand_rounded,
+  StoneGlyph.skull: Icons.dangerous_rounded,
+  StoneGlyph.dice: Icons.casino_rounded,
+  StoneGlyph.timer: Icons.timer_rounded,
+};
+
+const _ink = Color(0xFFFFFFFF);
+const _red = Color(0xFFFB7185);
+
+const _badges = <StoneBadge, (IconData, Color)>{
+  StoneBadge.wall: (Icons.border_outer_rounded, _ink),
+  StoneBadge.center: (Icons.filter_center_focus_rounded, _ink),
+  StoneBadge.corner: (Icons.crop_free_rounded, _ink),
+  StoneBadge.noRival: (Icons.block_rounded, C.rival),
+  StoneBadge.balance: (Icons.balance_rounded, _ink),
+  StoneBadge.full: (Icons.grid_view_rounded, _ink),
+  StoneBadge.many: (Icons.groups_rounded, C.rival),
+  StoneBadge.lines: (Icons.hub_rounded, _ink),
+  StoneBadge.end: (Icons.last_page_rounded, _ink),
+  StoneBadge.middle: (Icons.favorite_rounded, _red),
+  StoneBadge.cross: (Icons.add_rounded, _ink),
+  StoneBadge.one: (Icons.looks_one_rounded, _ink),
+  StoneBadge.rainbow: (Icons.palette_rounded, Color(0xFFC4B5FD)),
+  StoneBadge.star: (Icons.star_rounded, C.gold),
+  StoneBadge.sparkle: (Icons.auto_awesome_rounded, C.gold),
+  StoneBadge.early: (Icons.bolt_rounded, C.gold),
+  StoneBadge.block: (Icons.do_not_disturb_on_rounded, C.rival),
+  StoneBadge.snow: (Icons.ac_unit_rounded, Color(0xFF0EA5E9)),
+  StoneBadge.lock: (Icons.lock_rounded, _ink),
+  StoneBadge.behind: (Icons.trending_up_rounded, _red),
+  StoneBadge.last: (Icons.flag_rounded, _ink),
+  StoneBadge.chance: (Icons.question_mark_rounded, Color(0xFFC4B5FD)),
+  StoneBadge.crack: (Icons.broken_image_rounded, Color(0xFFCBD5E1)),
+};
+
 class _StonePainter extends CustomPainter {
   _StonePainter(this.def, this.rival, this.cut);
   final StoneDef def;
@@ -85,9 +127,30 @@ class _StonePainter extends CustomPainter {
           canvas.drawCircle(o, d / 2, edge);
         }
         return;
+      case StoneShape.multi3:
+        final d = s * 0.56;
+        final edge = Paint()
+          ..color = cut
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = max(1.5, s * 0.05);
+        for (final o in [
+          Offset(d / 2, s - d / 2),
+          Offset(s - d / 2, s - d / 2),
+          Offset(s / 2, d / 2),
+        ]) {
+          canvas.drawCircle(o, d / 2, fill);
+          canvas.drawCircle(o, d / 2, edge);
+        }
+        return;
     }
 
-    if (def.bombIcon) _bomb(canvas, s);
+    if (def.dashed) _dashedRing(canvas, s);
+    final glyph = _glyphs[def.glyph];
+    if (def.glyph == StoneGlyph.bomb) {
+      _bomb(canvas, s);
+    } else if (glyph != null) {
+      _icon(canvas, glyph, center, s * (def.dashed ? 0.46 : 0.56), C.onPrimary);
+    }
 
     final label = def.label;
     if (label != null) {
@@ -149,6 +212,35 @@ class _StonePainter extends CustomPainter {
         Offset(8 * u, 11.6 * u), 1.6 * u, Paint()..color = C.primary);
   }
 
+  void _icon(Canvas canvas, IconData icon, Offset c, double size, Color color) {
+    final tp = TextPainter(
+      text: TextSpan(
+          text: String.fromCharCode(icon.codePoint),
+          style: TextStyle(
+              fontFamily: icon.fontFamily,
+              package: icon.fontPackage,
+              fontSize: size,
+              height: 1,
+              color: color)),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    tp.paint(canvas, c - Offset(tp.width / 2, tp.height / 2));
+  }
+
+  /// 점선 테두리 = 빈칸이 아닌 곳에도 놓는 돌.
+  void _dashedRing(Canvas canvas, double s) {
+    final p = Paint()
+      ..color = C.onPrimary
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = max(1.2, s * 0.05)
+      ..strokeCap = StrokeCap.round;
+    final rect = Rect.fromCircle(center: Offset(s / 2, s / 2), radius: s * 0.38);
+    const n = 10;
+    for (var k = 0; k < n; k++) {
+      canvas.drawArc(rect, k * 2 * pi / n, pi / n * 0.9, false, p);
+    }
+  }
+
   void _badge(Canvas canvas, double s) {
     final r = s * 0.23;
     final c = Offset(s - r + s * 0.12, r - s * 0.12);
@@ -157,6 +249,8 @@ class _StonePainter extends CustomPainter {
     switch (def.badge) {
       case StoneBadge.rival:
         canvas.drawCircle(c, r * 0.5, Paint()..color = C.rival);
+      case StoneBadge.mine:
+        canvas.drawCircle(c, r * 0.5, Paint()..color = C.primary);
       case StoneBadge.sibling:
         final ring = Paint()
           ..color = Colors.white
@@ -166,6 +260,9 @@ class _StonePainter extends CustomPainter {
         canvas.drawCircle(c.translate(r * 0.24, 0), r * 0.36, ring);
       case StoneBadge.none:
         break;
+      default:
+        final (icon, color) = _badges[def.badge]!;
+        _icon(canvas, icon, c, r * 1.45, color);
     }
   }
 

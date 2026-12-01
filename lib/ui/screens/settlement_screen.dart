@@ -17,7 +17,7 @@ import '../widgets/relic_view.dart';
 /// 시작 카드로 "내 줄 + 유물 − 라이벌 줄 = 합계"를 보여준 뒤 세 장으로 나눠 계산한다.
 ///   ① 라이벌 감점: 합계가 0 아래로 내려갈 수 있다.
 ///   ② 내 줄: 작은 줄부터. 모든 줄에 계산식 칩을 보여주고(작은 줄은 빠르게) 점수 칩이 날아가 꽂힌다.
-///   ③ 유물 보너스.
+///   ③ 보너스 (유물·돌).
 /// 감점을 먼저 끝내므로 "GOAL CLEAR!" 뒤에 점수가 깎이는 일이 없다.
 /// 위쪽 내역 칩 3개(내 줄 / 유물 / 감점)가 따로 쌓이고, 끝 패널에 영수증이 나온다.
 /// 화면을 누르면 건너뛴다. 모션 기준: 디자인 캔버스 "▶ 모션 v2".
@@ -62,7 +62,7 @@ class _Step {
   String get head => switch (kind) {
         _Kind.mine => line!.lengthLabel,
         _Kind.rival => '라이벌 ${line!.lengthLabel}',
-        _Kind.bonus => '유물 보너스',
+        _Kind.bonus => '보너스',
       };
 
   String get sub => switch (kind) {
@@ -557,6 +557,14 @@ class _SettlementScreenState extends State<SettlementScreen>
         final why = l.tags.isEmpty ? '막음' : l.tags.first;
         return [('${l.lengthLabel} $base', 4), ('×', 3), ('×0 $why', 2)];
       }
+      if (l.base < base) {
+        return [
+          ('${l.lengthLabel} $base점', 4),
+          ('÷2 ${l.tags.first}', 2),
+          ('→', 3),
+          ('합계 −${l.total}', 4)
+        ];
+      }
       return [('${l.lengthLabel} $base점', 4), ('→', 3), ('합계 −${l.total}', 4)];
     }
     final items = <(String, int)>[('${l.lengthLabel} ${l.base}', 0)];
@@ -817,8 +825,8 @@ class _SettlementScreenState extends State<SettlementScreen>
       _Card.mine => (num, '내 줄', '작은 줄부터 큰 줄 순서로 더해요', const Color(0xFFFDE68A)),
       _Card.bonus => (
           num,
-          '유물 보너스',
-          '줄과 상관없이 유물이 주는 점수',
+          '보너스',
+          '줄과 상관없이 유물·돌이 주는 점수',
           const Color(0xFF67E8F9)
         ),
     };
@@ -884,7 +892,7 @@ class _SettlementScreenState extends State<SettlementScreen>
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
                   pill('내 줄', const Color(0xFFFDE68A), const Color(0xFF3B2A0A)),
                   op('+'),
-                  pill('유물', const Color(0xFF67E8F9), const Color(0xFF083344)),
+                  pill('보너스', const Color(0xFF67E8F9), const Color(0xFF083344)),
                   op('−'),
                   pill('라이벌 줄', C.rival, const Color(0xFF1A0D05)),
                 ]),
@@ -946,7 +954,7 @@ class _SettlementScreenState extends State<SettlementScreen>
       part(_Kind.mine, '내 줄', '+$sumMine', const Color(0xFF3B2A0A),
           const Color(0xFFFBBF24), const Color(0xFFFDE68A)),
       const SizedBox(width: 6),
-      part(_Kind.bonus, '유물', '+$sumBonus', const Color(0xFF0C3341),
+      part(_Kind.bonus, '보너스', sumBonus < 0 ? '−${-sumBonus}' : '+$sumBonus', const Color(0xFF0C3341),
           const Color(0xFF22D3EE), const Color(0xFFA5F3FC)),
       const SizedBox(width: 6),
       part(_Kind.rival, '감점', '−$sumMinus', const Color(0xFF3B1A0E), C.rival,
@@ -1752,7 +1760,7 @@ class _SettlementScreenState extends State<SettlementScreen>
     final lineSum = r.mine.fold(0, (s, l) => s + l.total);
     final bonusNames = {
       for (final b in r.bonuses)
-        if (b.relic != null) relicDefs[b.relic!]!.name,
+        b.relic != null ? relicDefs[b.relic!]!.name : b.label.split(' · ').first,
     }.join(' · ');
     Widget row(String label, String val, Color dot, Color fg,
         {bool total = false}) {
@@ -1790,8 +1798,8 @@ class _SettlementScreenState extends State<SettlementScreen>
             const Color(0xFFFDE68A)),
         const SizedBox(height: 6),
         row(
-            bonusNames.isEmpty ? '유물 보너스' : '유물 보너스 · $bonusNames',
-            '+${r.bonusTotal}',
+            bonusNames.isEmpty ? '보너스' : '보너스 · $bonusNames',
+            r.bonusTotal < 0 ? '−${-r.bonusTotal}' : '+${r.bonusTotal}',
             const Color(0xFF22D3EE),
             const Color(0xFFA5F3FC)),
         const SizedBox(height: 6),

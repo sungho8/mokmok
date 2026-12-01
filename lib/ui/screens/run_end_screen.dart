@@ -20,7 +20,7 @@ class RunEndScreen extends StatelessWidget {
     final s = c.stage!;
     final cleared = c.lastPassed;
     final hasNext = cleared && !c.run!.isLastStage;
-    final next = p.nextUnlock;
+    final next = p.nextUnlocks;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
       child: Column(
@@ -92,10 +92,12 @@ class RunEndScreen extends StatelessWidget {
             Expanded(child: _stat('${c.run!.relics.length}', '고른 유물')),
           ]),
           const SizedBox(height: 8),
-          if (c.newlyUnlocked != null)
-            _unlock(c.newlyUnlocked!, '새 돌 해금!', '다음 판부터 상점에 나와요')
-          else if (next != null)
-            _unlock(next, '다음 판을 끝내면 해금', stoneDefs[next]!.effect,
+          if (c.newlyUnlocked.isNotEmpty)
+            _unlock(c.newlyUnlocked, '새 돌 ${c.newlyUnlocked.length}종 해금!',
+                '다음 판부터 상점에 나와요')
+          else if (next.isNotEmpty)
+            _unlock(next, '다음 판을 끝내면 ${next.length}종 해금',
+                next.map((k) => stoneDefs[k]!.name).join(' · '),
                 locked: true),
           const Spacer(),
           if (hasNext)
@@ -126,7 +128,7 @@ class RunEndScreen extends StatelessWidget {
         ]),
       );
 
-  Widget _unlock(StoneKind kind, String title, String sub,
+  Widget _unlock(List<StoneKind> kinds, String title, String sub,
           {bool locked = false}) =>
       PopIn(
         child: Container(
@@ -136,34 +138,37 @@ class RunEndScreen extends StatelessWidget {
             border: Border.all(color: locked ? C.border : C.primarySoft),
             borderRadius: BorderRadius.circular(16),
           ),
-          child: Row(children: [
-            Opacity(
-              opacity: locked ? 0.45 : 1,
-              child: Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(12)),
-                alignment: Alignment.center,
-                child: StoneView(kind: kind, size: 30),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(title,
+                  style: ts(15,
+                      w: FontWeight.w800, c: locked ? C.text : C.primaryInk)),
+              const SizedBox(height: 8),
+              Opacity(
+                opacity: locked ? 0.45 : 1,
+                child: Row(children: [
+                  for (final k in kinds) ...[
+                    Container(
+                      width: 40,
+                      height: 40,
+                      margin: const EdgeInsets.only(right: 8),
+                      decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10)),
+                      alignment: Alignment.center,
+                      child: StoneView(kind: k, size: 26),
+                    ),
+                  ],
+                ]),
               ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('$title · ${stoneDefs[kind]!.name}',
-                      style: ts(15,
-                          w: FontWeight.w800,
-                          c: locked ? C.text : C.primaryInk)),
-                  const SizedBox(height: 2),
-                  Text(sub, style: ts(13, w: FontWeight.w400, c: C.muted)),
-                ],
-              ),
-            ),
-          ]),
+              const SizedBox(height: 6),
+              Text(sub,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: ts(13, w: FontWeight.w400, c: C.muted)),
+            ],
+          ),
         ),
       );
 }

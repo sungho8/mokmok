@@ -33,16 +33,18 @@ class Progress {
     return p;
   }
 
-  int get unlockedCount => runsFinished.clamp(0, unlockOrder.length);
+  /// 판을 끝낼 때마다 unlocksPerGame개씩 해금.
+  int get unlockedCount =>
+      (runsFinished * unlocksPerGame).clamp(0, unlockOrder.length);
 
   List<StoneKind> get pool =>
       [...starterPool, ...unlockOrder.take(unlockedCount)];
 
   int get totalStoneKinds => starterPool.length + unlockOrder.length;
 
-  /// 다음 해금될 돌 (없으면 null).
-  StoneKind? get nextUnlock =>
-      unlockedCount < unlockOrder.length ? unlockOrder[unlockedCount] : null;
+  /// 다음 판을 끝내면 해금될 돌 (없으면 빈 목록).
+  List<StoneKind> get nextUnlocks =>
+      unlockOrder.skip(unlockedCount).take(unlocksPerGame).toList();
 
   Future<void> save() async {
     final p = _prefs;

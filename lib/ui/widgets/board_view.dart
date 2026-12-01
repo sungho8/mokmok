@@ -50,6 +50,7 @@ class BoardView extends StatefulWidget {
     this.lastRival = const [],
     this.lastBombed,
     this.onTap,
+    this.canTapCell,
     this.enabled = true,
     this.bursts = true,
     this.badges = true,
@@ -71,6 +72,14 @@ class BoardView extends StatefulWidget {
   final List<int> lastRival;
   final int? lastBombed;
   final ValueChanged<int>? onTap;
+
+  /// 둘 수 있는 칸인지 (없으면 빈칸만). 다리돌·유령돌은 잠긴 칸·라이벌 돌도.
+  final bool Function(int)? canTapCell;
+
+  bool _tappable(int i) =>
+      enabled &&
+      onTap != null &&
+      (canTapCell?.call(i) ?? board.cells[i] == Cell.empty);
   final bool enabled;
 
   /// 줄이 생길 때 터지는 연출.
@@ -296,15 +305,20 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
     final c = board.cells[i];
     if (c == Cell.hole) return SizedBox.square(dimension: size);
     if (c == Cell.lock) {
-      return Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-            color: widget.dark ? BoardDark.lock : const Color(0xFFD1D5DB),
-            borderRadius: BorderRadius.circular(radius)),
-        child: Icon(Icons.lock_rounded,
-            size: size * 0.42,
-            color: widget.dark ? BoardDark.board : Colors.white),
+      final can = widget._tappable(i);
+      return GestureDetector(
+        onTap: can ? () => widget.onTap!(i) : null,
+        child: Container(
+          width: size,
+          height: size,
+          decoration: BoxDecoration(
+              color: widget.dark ? BoardDark.lock : const Color(0xFFD1D5DB),
+              borderRadius: BorderRadius.circular(radius),
+              border: can ? Border.all(color: C.primaryInk, width: 2) : null),
+          child: Icon(can ? Icons.add_rounded : Icons.lock_rounded,
+              size: size * 0.42,
+              color: widget.dark ? BoardDark.board : Colors.white),
+        ),
       );
     }
 
@@ -324,7 +338,8 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
     if (focus && heat == null && c == Cell.mine) bg = C.line;
     if (focus && c == Cell.rival && dark) bg = BoardDark.rivalFocus;
 
-    final canTap = widget.enabled && c == Cell.empty && widget.onTap != null;
+    final canTap = widget._tappable(i);
+    final special = canTap && c != Cell.empty;
     return GestureDetector(
       onTap: canTap ? () => widget.onTap!(i) : null,
       child: AnimatedContainer(
@@ -334,9 +349,11 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(radius),
-          border: i == widget.lastBombed
-              ? Border.all(color: C.rival, width: 2)
-              : null,
+          border: special
+              ? Border.all(color: C.primaryInk, width: 2)
+              : i == widget.lastBombed
+                  ? Border.all(color: C.rival, width: 2)
+                  : null,
         ),
       ),
     );

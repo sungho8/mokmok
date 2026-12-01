@@ -5,7 +5,10 @@ enum Cell { hole, empty, mine, rival, lock }
 
 /// 판. 칸은 1차원 배열(index = y * width + x)로 들고 있다.
 class Board {
-  Board._(this.width, this.height, this.cells, this.kinds);
+  Board._(this.width, this.height, this.cells, this.kinds,
+      [Map<int, int>? placedAt, Map<int, int>? tags])
+      : placedAt = placedAt ?? <int, int>{},
+        tags = tags ?? <int, int>{};
 
   final int width;
   final int height;
@@ -13,6 +16,13 @@ class Board {
 
   /// 내 돌이 놓인 칸의 돌 종류. (라이벌 돌은 모두 일반 돌)
   final Map<int, StoneKind> kinds;
+
+  /// 내 돌이 놓인 턴 (첫 수의 힘 등).
+  final Map<int, int> placedAt;
+
+  /// 놓을 때 정해지는 돌별 값. 선봉·인내·막차·반격 = 1(발동),
+  /// 눈덩이 = n번째, 동전 = 1(성공)/0, 주사위 = 1~6, 시한폭탄 = 놓은 턴.
+  final Map<int, int> tags;
 
   factory Board.blank(int width, int height) => Board._(
         width,
@@ -104,6 +114,38 @@ class Board {
         isWall(x, y + 1);
   }
 
-  Board copy() => Board._(
-      width, height, List<Cell>.of(cells), Map<int, StoneKind>.of(kinds));
+  /// 칸을 비운다 (돌 정보도 지움).
+  void clear(int i) {
+    cells[i] = Cell.empty;
+    kinds.remove(i);
+    placedAt.remove(i);
+    tags.remove(i);
+  }
+
+  /// 칸을 내 돌로 (라이벌 돌을 빼앗을 때 등).
+  void takeAsMine(int i, StoneKind kind, int turn) {
+    cells[i] = Cell.mine;
+    kinds[i] = kind;
+    placedAt[i] = turn;
+    tags.remove(i);
+  }
+
+  int countWallNeighbors(int i) {
+    final x = xOf(i), y = yOf(i);
+    var n = 0;
+    for (final (nx, ny) in neighbors8(x, y)) {
+      if (isWall(nx, ny)) n++;
+    }
+    return n;
+  }
+
+  /// 내 돌 중 이 종류인 칸.
+  Iterable<int> cellsOf(StoneKind k) sync* {
+    for (final e in kinds.entries) {
+      if (e.value == k && cells[e.key] == Cell.mine) yield e.key;
+    }
+  }
+
+  Board copy() => Board._(width, height, List<Cell>.of(cells),
+      Map<int, StoneKind>.of(kinds), Map.of(placedAt), Map.of(tags));
 }
