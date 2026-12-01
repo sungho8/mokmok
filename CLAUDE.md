@@ -94,7 +94,7 @@
   - Android 에뮬: 개인 노트북에는 `emulator-5554`(API 34). release APK로 설치: `flutter build apk --release --target-platform android-arm64`. (2026-12-01 빌드 직후 `build/` 폴더가 사라져 설치 못 한 적 있음, 원인 미확인.) 에뮬에 회사 앱이 있으면 건드리지 말 것.
   - iOS 시뮬: 켜져 있지 않았음. CocoaPods 1.12.1이 오래돼 iOS 플러그인 빌드 전 업데이트 필요. Android 라이선스 미동의(`flutter doctor --android-licenses`).
   - 에뮬이 막히면 웹으로 확인: `flutter build web --release` 후 `python3 -m http.server 8765 --directory build/web`, `?settle=1` / `?settle=fail` / `?stage=N`.
-- **Notion 기획서 17·18장은 아직 이 변경(결과 화면 합치기, 저장 시점) 반영 안 됨.** 이 세션에 Notion 연결이 없었음. 코드와 수치를 바꾸면 17장도 같이 맞출 것.
+- Notion 기획서 17·18장에 결과 화면 합치기·저장 시점까지 반영함 (2026-12-02). 코드와 수치를 바꾸면 17장도 같이 맞출 것.
 - Python 밸런스 시뮬(`tool/balance_sim/`)은 유물 개편 전 규칙이라 참고만. 목표 점수는 `tool/simulate.dart`로 잡음.
 
 ## 다음 할 일 (Notion 18장 로드맵과 같음)
