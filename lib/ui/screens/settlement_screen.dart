@@ -83,6 +83,9 @@ class _Step {
   }
 }
 
+/// 정산 화면이 넘치지 않는 최소 높이. 이보다 작으면 스크롤.
+const kSettleMinH = 640.0;
+
 class _SettlementScreenState extends State<SettlementScreen>
     with TickerProviderStateMixin {
   late final List<_Step> steps;
@@ -533,59 +536,62 @@ class _SettlementScreenState extends State<SettlementScreen>
   Widget _content() {
     final s = widget.c.stage!;
     return LayoutBuilder(builder: (context, box) {
-      final boardW =
-          min(box.maxWidth - 32, box.maxHeight * 0.4).clamp(200.0, 360.0);
+      final h = max(box.maxHeight, kSettleMinH);
+      final boardW = min(box.maxWidth - 32, h * 0.4).clamp(200.0, 360.0);
       final st = step;
       final landedLines = [
         for (var i = 0; i < landed; i++)
           if (steps[i].line != null) steps[i].line!,
       ];
       final focus = st?.line != null && phase != _Phase.idle ? st!.line : null;
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Row(children: [
-              Expanded(
-                child: Text('스테이지 ${s.def.number} · 정산',
-                    style: ts(13, w: FontWeight.w400, c: _D.muted)),
+      return FillScroll(
+        minHeight: kSettleMinH,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 14, 16, 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Row(children: [
+                Expanded(
+                  child: Text('스테이지 ${s.def.number} · 정산',
+                      style: ts(13, w: FontWeight.w400, c: _D.muted)),
+                ),
+                for (final rl in relics) ...[
+                  const SizedBox(width: 6),
+                  _relicChip(rl),
+                ],
+              ]),
+              const SizedBox(height: 10),
+              _totalBlock(),
+              const SizedBox(height: 14),
+              Center(
+                child: BoardView(
+                  key: _boardKey,
+                  board: s.board,
+                  width: boardW.toDouble(),
+                  enabled: false,
+                  dark: true,
+                  badges: false,
+                  dimOthers: st?.epic ?? false,
+                  lines: landedLines,
+                  focusLine: focus,
+                  focusProgress: Curves.easeOutCubic.transform(sweep.value),
+                ),
               ),
-              for (final rl in relics) ...[
-                const SizedBox(width: 6),
-                _relicChip(rl),
-              ],
-            ]),
-            const SizedBox(height: 10),
-            _totalBlock(),
-            const SizedBox(height: 14),
-            Center(
-              child: BoardView(
-                key: _boardKey,
-                board: s.board,
-                width: boardW.toDouble(),
-                enabled: false,
-                dark: true,
-                badges: false,
-                dimOthers: st?.epic ?? false,
-                lines: landedLines,
-                focusLine: focus,
-                focusProgress: Curves.easeOutCubic.transform(sweep.value),
+              Expanded(child: _stage()),
+              _ledger(),
+              const SizedBox(height: 8),
+              SizedBox(
+                height: 18,
+                child: Center(
+                  child: done
+                      ? null
+                      : Text('화면을 누르면 건너뛰어요',
+                          style: ts(12, w: FontWeight.w400, c: _D.faint)),
+                ),
               ),
-            ),
-            Expanded(child: _stage()),
-            _ledger(),
-            const SizedBox(height: 8),
-            SizedBox(
-              height: 18,
-              child: Center(
-                child: done
-                    ? null
-                    : Text('화면을 누르면 건너뛰어요',
-                        style: ts(12, w: FontWeight.w400, c: _D.faint)),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       );
     });
@@ -1191,13 +1197,17 @@ class _SettlementScreenState extends State<SettlementScreen>
               color: const Color(0xFF03060E).withValues(alpha: 0.62 * t)),
         ),
       ),
-      Positioned(
-        left: 0,
-        right: 0,
-        bottom: 0,
-        child: FractionalTranslation(
-          translation: Offset(0, 1 - t),
-          child: passed ? _clearPanel() : _failPanel(),
+      // 화면이 작으면 패널 안에서 스크롤 (버튼까지 닿게).
+      Positioned.fill(
+        child: Align(
+          alignment: Alignment.bottomCenter,
+          child: FractionalTranslation(
+            translation: Offset(0, 1 - t),
+            child: SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              child: passed ? _clearPanel() : _failPanel(),
+            ),
+          ),
         ),
       ),
     ];

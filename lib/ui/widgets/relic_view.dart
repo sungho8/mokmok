@@ -92,44 +92,48 @@ class _RelicPickerState extends State<RelicPicker> {
           curve: Curves.easeOutCubic,
           builder: (_, t, child) =>
               Transform.translate(offset: Offset(0, 360 * t), child: child),
-          child: Container(
-            padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-            decoration: const BoxDecoration(
-              color: C.bg,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Row(children: [
-                  Pill('${widget.grade.label} 유물',
-                      bg: gc.withValues(alpha: 0.14), fg: gc, size: 12),
-                  const SizedBox(width: 8),
-                  Text('${widget.turn}수 달성',
+          // 화면이 작으면 시트 안에서 스크롤.
+          child: SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
+              decoration: const BoxDecoration(
+                color: C.bg,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    Pill('${widget.grade.label} 유물',
+                        bg: gc.withValues(alpha: 0.14), fg: gc, size: 12),
+                    const SizedBox(width: 8),
+                    Text('${widget.turn}수 달성',
+                        style: ts(13, w: FontWeight.w400, c: C.muted)),
+                  ]),
+                  const SizedBox(height: 8),
+                  Text('유물을 하나 고르세요', style: ts(22, w: FontWeight.w800)),
+                  const SizedBox(height: 4),
+                  Text('이번 판이 끝날 때까지 적용돼요.',
                       style: ts(13, w: FontWeight.w400, c: C.muted)),
-                ]),
-                const SizedBox(height: 8),
-                Text('유물을 하나 고르세요', style: ts(22, w: FontWeight.w800)),
-                const SizedBox(height: 4),
-                Text('이번 판이 끝날 때까지 적용돼요.',
-                    style: ts(13, w: FontWeight.w400, c: C.muted)),
-                const SizedBox(height: 14),
-                for (var i = 0; i < widget.choices.length; i++)
-                  PopIn(
-                    delayMs: 120 + i * 90,
-                    child: Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: _card(i, widget.choices[i]),
+                  const SizedBox(height: 14),
+                  for (var i = 0; i < widget.choices.length; i++)
+                    PopIn(
+                      delayMs: 120 + i * 90,
+                      child: Padding(
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: _card(i, widget.choices[i]),
+                      ),
                     ),
+                  const SizedBox(height: 6),
+                  BigButton(
+                    label: '선택',
+                    dark: true,
+                    onTap: () => widget.onPick(widget.choices[picked]),
                   ),
-                const SizedBox(height: 6),
-                BigButton(
-                  label: '선택',
-                  dark: true,
-                  onTap: () => widget.onPick(widget.choices[picked]),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -7,6 +7,7 @@ import '../../core/stones.dart';
 import '../../game_controller.dart';
 import '../theme.dart';
 import '../widgets/board_view.dart';
+import '../widgets/common.dart';
 import '../widgets/relic_view.dart';
 import '../widgets/stone_view.dart';
 
@@ -18,6 +19,9 @@ class GameScreen extends StatefulWidget {
   State<GameScreen> createState() => _GameScreenState();
 }
 
+/// 게임 화면이 넘치지 않는 최소 높이. 이보다 작으면 스크롤.
+const kGameMinH = 640.0;
+
 class _GameScreenState extends State<GameScreen> {
   bool _toldAboutAd = false;
 
@@ -26,38 +30,16 @@ class _GameScreenState extends State<GameScreen> {
   @override
   Widget build(BuildContext context) {
     final s = c.stage!;
-    final live = c.live;
     return LayoutBuilder(builder: (context, box) {
-      final boardW = min(box.maxWidth - 32, box.maxHeight - 400)
-          .clamp(220.0, 400.0)
-          .toDouble();
+      final h = max(box.maxHeight, kGameMinH);
+      final boardW =
+          min(box.maxWidth - 32, h - 400).clamp(220.0, 400.0).toDouble();
       final offer = c.relicOffer;
       return Stack(children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-          child: Column(
-            children: [
-              _header(context),
-              const SizedBox(height: 10),
-              _chips(live.total),
-              const SizedBox(height: 12),
-              BoardView(
-                board: s.board,
-                width: boardW,
-                lines: [...live.mine, ...live.rival],
-                lastPlaced: s.lastPlaced,
-                lastRival: s.lastRival,
-                lastBombed: s.lastBombed,
-                enabled: !c.busy,
-                onTap: c.tapCell,
-              ),
-              const Spacer(),
-              _shopHeader(),
-              const SizedBox(height: 8),
-              _slots(),
-              const SizedBox(height: 10),
-              _reroll(context),
-            ],
+        Positioned.fill(
+          child: FillScroll(
+            minHeight: kGameMinH,
+            child: _body(boardW),
           ),
         ),
         if (c.lastRelic != null)
@@ -82,6 +64,38 @@ class _GameScreenState extends State<GameScreen> {
           ),
       ]);
     });
+  }
+
+  Widget _body(double boardW) {
+    final s = c.stage!;
+    final live = c.live;
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      child: Column(
+        children: [
+          _header(context),
+          const SizedBox(height: 10),
+          _chips(live.total),
+          const SizedBox(height: 12),
+          BoardView(
+            board: s.board,
+            width: boardW,
+            lines: [...live.mine, ...live.rival],
+            lastPlaced: s.lastPlaced,
+            lastRival: s.lastRival,
+            lastBombed: s.lastBombed,
+            enabled: !c.busy,
+            onTap: c.tapCell,
+          ),
+          const Spacer(),
+          _shopHeader(),
+          const SizedBox(height: 8),
+          _slots(),
+          const SizedBox(height: 10),
+          _reroll(context),
+        ],
+      ),
+    );
   }
 
   Widget _header(BuildContext context) {
@@ -389,7 +403,8 @@ class _GameScreenState extends State<GameScreen> {
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: C.bg,
-      builder: (ctx) => Padding(
+      isScrollControlled: true,
+      builder: (ctx) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 20, 20, 32),
         child: Column(
           mainAxisSize: MainAxisSize.min,

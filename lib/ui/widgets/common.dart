@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 
 import '../theme.dart';
@@ -22,6 +24,26 @@ class PhoneFrame extends StatelessWidget {
         ),
       ),
     );
+  }
+}
+
+/// 화면이 [minHeight]보다 작으면 스크롤된다.
+/// 자식에게는 늘 max(화면 높이, minHeight)를 꽉 찬 높이로 주므로
+/// 자식 안의 Spacer/Expanded가 그대로 동작한다 (작은 화면에선 0으로 줄어듦).
+class FillScroll extends StatelessWidget {
+  const FillScroll({super.key, required this.minHeight, required this.child});
+  final double minHeight;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(builder: (context, box) {
+      final h = max(box.maxHeight, minHeight);
+      return SingleChildScrollView(
+        physics: const ClampingScrollPhysics(),
+        child: SizedBox(height: h, child: child),
+      );
+    });
   }
 }
 

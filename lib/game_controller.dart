@@ -29,17 +29,18 @@ class GameController extends ChangeNotifier {
         (settleDefine.isEmpty ? null : settleDefine);
     if (demo != null) {
       testMode = true;
-      _demoSettlement(fail: demo == 'fail');
+      demoSettlement(fail: demo == 'fail');
     }
   }
 
-  void _demoSettlement({required bool fail}) {
+  void demoSettlement({required bool fail}) {
     startStage(0);
     final r = run!;
     if (!fail) r.relics.addAll([Relic.edge, Relic.crossroad, Relic.fourMaster]);
     final s = stage = r.startStage();
     // 실패 판은 배율돌을 빼서 목표에 조금 못 미치게.
-    final layout = 'T M M M R M / M R ${fail ? 'M' : 'X'} S S R / T R M M M M / '
+    final layout =
+        'T M M M R M / M R ${fail ? 'M' : 'X'} S S R / T R M M M M / '
         'R M P M R R / M M M R R M / T M R R R M';
     final rows = layout.split('/').map((e) => e.trim().split(' ')).toList();
     for (var y = 0; y < rows.length; y++) {
