@@ -2,6 +2,7 @@ import 'dart:math';
 
 import 'package:flutter/material.dart';
 
+import '../../services/sfx.dart';
 import '../theme.dart';
 
 /// 모바일 세로 화면 기준. 데스크톱 브라우저에서는 가운데 430px 폭으로.
@@ -77,7 +78,13 @@ class BigButton extends StatelessWidget {
         borderRadius: BorderRadius.circular(14),
         child: InkWell(
           borderRadius: BorderRadius.circular(14),
-          onTap: onTap,
+          onTap: onTap == null
+              ? null
+              : () {
+                  Fx.I.play(Snd.tap);
+                  Fx.I.buzz(Buzz.tick);
+                  onTap!();
+                },
           child: Center(
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -136,4 +143,41 @@ class PopIn extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// 소리 · 진동 켜고 끄기 (홈, 일시정지에서 사용).
+class FxToggles extends StatelessWidget {
+  const FxToggles({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: Fx.I,
+      builder: (context, _) => Row(mainAxisSize: MainAxisSize.min, children: [
+        _btn(Fx.I.sound ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+            Fx.I.sound ? '소리 끄기' : '소리 켜기', Fx.I.sound, Fx.I.toggleSound),
+        const SizedBox(width: 8),
+        _btn(Fx.I.haptics ? Icons.vibration_rounded : Icons.mobile_off_rounded,
+            Fx.I.haptics ? '진동 끄기' : '진동 켜기', Fx.I.haptics, Fx.I.toggleHaptics),
+      ]),
+    );
+  }
+
+  Widget _btn(IconData icon, String label, bool on, VoidCallback onTap) =>
+      Semantics(
+        label: label,
+        button: true,
+        child: Material(
+          color: C.surface,
+          borderRadius: BorderRadius.circular(12),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: onTap,
+            child: SizedBox.square(
+              dimension: 40,
+              child: Icon(icon, size: 20, color: on ? C.text : C.muted),
+            ),
+          ),
+        ),
+      );
 }

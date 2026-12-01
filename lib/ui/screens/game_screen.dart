@@ -382,8 +382,16 @@ class _GameScreenState extends State<GameScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('일시정지', style: ts(18, w: FontWeight.w800)),
-        content: Text('홈으로 나가면 이번 판은 끝나요.',
-            style: ts(14, w: FontWeight.w400, c: C.muted)),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('홈으로 나가면 이번 판은 끝나요.',
+                style: ts(14, w: FontWeight.w400, c: C.muted)),
+            const SizedBox(height: 14),
+            const FxToggles(),
+          ],
+        ),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(ctx), child: const Text('계속하기')),

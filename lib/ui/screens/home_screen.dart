@@ -22,6 +22,8 @@ class HomeScreen extends StatelessWidget {
           Row(children: [
             Pill('${rankLabel(p.rank)} · ${p.runsCleared}판 클리어',
                 bg: C.primarySoft, fg: C.primaryInk),
+            const Spacer(),
+            const FxToggles(),
           ]),
           const Spacer(flex: 2),
           Row(

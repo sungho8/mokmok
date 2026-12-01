@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'game_controller.dart';
+import 'services/sfx.dart';
 import 'services/storage.dart';
 import 'ui/screens/game_screen.dart';
 import 'ui/screens/home_screen.dart';
@@ -13,6 +14,8 @@ import 'ui/widgets/common.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   final progress = await Progress.load();
+  // 효과음은 백그라운드로 불러옴 (기다리지 않음).
+  Fx.I.init();
   runApp(MokMokApp(controller: GameController(progress)));
 }
 

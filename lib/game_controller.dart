@@ -8,6 +8,7 @@ import 'core/rival_ai.dart';
 import 'core/run.dart';
 import 'core/scoring.dart';
 import 'core/stones.dart';
+import 'services/sfx.dart';
 import 'services/storage.dart';
 
 enum Screen { home, intro, game, settlement, result }
@@ -142,12 +143,15 @@ class GameController extends ChangeNotifier {
 
   void selectSlot(int i) {
     if (_locked) return;
+    Fx.I.play(Snd.tap);
+    Fx.I.buzz(Buzz.tick);
     run!.select(stage!, i);
     notifyListeners();
   }
 
   void toggleLock() {
     if (_locked) return;
+    Fx.I.play(Snd.tap);
     run!.toggleLock(stage!);
     notifyListeners();
   }
@@ -155,6 +159,10 @@ class GameController extends ChangeNotifier {
   bool reroll() {
     if (_locked) return false;
     final ok = run!.reroll(stage!);
+    if (ok) {
+      Fx.I.play(Snd.reroll);
+      Fx.I.buzz(Buzz.light);
+    }
     notifyListeners();
     return ok;
   }
@@ -162,8 +170,10 @@ class GameController extends ChangeNotifier {
   Future<void> tapCell(int i) async {
     final s = stage;
     if (s == null || _locked || screen != Screen.game) return;
+    final before = live;
     final out = run!.place(s, i);
     if (out == null) return;
+    _placeFx(before, bomb: out.bombRemoved != null);
     s.lastRival = [];
     lastRelic = null;
     notifyListeners();
@@ -177,8 +187,10 @@ class GameController extends ChangeNotifier {
     notifyListeners();
     for (var k = 0; k < s.def.rivalPerTurn; k++) {
       await Future<void>.delayed(const Duration(milliseconds: 320));
+      final rb = live;
       final m = run!.rivalMove(s, _ai!);
       if (m == null) break;
+      _rivalFx(rb);
       s.lastRival = [...s.lastRival, m];
       notifyListeners();
     }
@@ -195,6 +207,8 @@ class GameController extends ChangeNotifier {
       await Future<void>.delayed(const Duration(milliseconds: 250));
       relicOfferGrade = grade;
       relicOffer = run!.offerRelics(grade);
+      Fx.I.play(Snd.relic);
+      Fx.I.buzz(Buzz.light);
     }
     notifyListeners();
   }
@@ -202,6 +216,8 @@ class GameController extends ChangeNotifier {
   void pickRelic(Relic r) {
     final s = stage!;
     final removed = run!.takeRelic(s, r);
+    Fx.I.play(removed.isNotEmpty ? Snd.bomb : Snd.pick);
+    Fx.I.buzz(Buzz.medium);
     if (removed.isNotEmpty) {
       s.lastRival = [];
       s.lastBombed = removed.last;
@@ -211,6 +227,48 @@ class GameController extends ChangeNotifier {
     relicPickCount++;
     notifyListeners();
   }
+
+  /// 내 돌 소리. 새 줄이 생기면 그 줄 점수만큼 높은 음.
+  void _placeFx(RoundResult before, {required bool bomb}) {
+    final after = live;
+    final best = _newLineScore(before.mine, after.mine);
+    if (bomb) {
+      Fx.I.play(Snd.bomb);
+      Fx.I.buzz(Buzz.heavy);
+    } else {
+      Fx.I.play(Snd.place);
+    }
+    if (best > 0) {
+      // 3점 → 0단계, 40점 이상 → 맨 위 단계
+      final step = (best <= 3 ? 0 : (log(best / 3) / log(40 / 3) * 11).round());
+      Fx.I.play(Snd.line(step));
+      Fx.I.buzz(best >= 15 ? Buzz.medium : Buzz.light);
+    } else if (!bomb) {
+      Fx.I.buzz(Buzz.tick);
+    }
+  }
+
+  void _rivalFx(RoundResult before) {
+    Fx.I.play(Snd.rival, volume: 0.8);
+    final after = live;
+    if (_newLineScore(before.rival, after.rival) > 0) {
+      Fx.I.play(Snd.minus, volume: 0.7);
+      Fx.I.buzz(Buzz.light);
+    }
+  }
+
+  /// 새로 생기거나 점수가 오른 줄 중 가장 큰 점수 (없으면 0).
+  int _newLineScore(List<LineResult> before, List<LineResult> after) {
+    final old = {for (final l in before) _lineKey(l): l.total};
+    var best = 0;
+    for (final l in after) {
+      final prev = old[_lineKey(l)];
+      if (prev == null || l.total > prev) best = max(best, l.total);
+    }
+    return best;
+  }
+
+  String _lineKey(LineResult l) => l.line.cells.join(',');
 
   Future<void> _finishRound() async {
     busy = true;
