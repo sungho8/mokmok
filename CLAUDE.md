@@ -6,7 +6,9 @@
 ## 작업 방식 (사용자 선호)
 - 한국어로 대화. 직접적·실용적으로, 짧게 설명하고 다음 할 일을 분명히.
 - 기획과 다르게 판단한 부분이 생기면 반드시 사용자에게 알릴 것.
-- 개인 사이드 프로젝트. 회사(잉글리시에그/에그스쿨) 계정·리소스와 섞지 말 것.
+- 개인 사이드 프로젝트. 회사(잉글리시에그/에그스쿨) 계정·리소스와 섞지 말 것. 지금은 집 개인 노트북에서 작업.
+- 구현 → 사용자가 띄워둔 Android 에뮬·iOS 시뮬(안 되면 웹)로 직접 확인 → 커밋·푸시 → 웹 배포까지 한 세트.
+- **예상 밖 문제(빌드 실패, 도구 버전, 로그인 만료 등)가 생기면 혼자 우회하지 말고 바로 멈추고 보고.** 오래 걸리는 단계는 시작 전에 예상 시간을 말할 것.
 
 ## 한 줄 소개
 오목 규칙에 로그라이크 덱빌딩(발라트로식 점수 폭발)을 얹은 모바일 퍼즐. Flutter. **스테이지 하나 = 독립된 한 판.** 판 안에서 5수마다 유물(TFT 증강체 개념)을 골라 빌드를 키우고, 판이 가득 차면 내 줄 점수 − 라이벌 줄 점수로 정산 → 목표 점수 넘기면 통과 + 다음 스테이지 열림.
@@ -15,9 +17,11 @@
 1. "한 판만 더"가 나오는가  2. 정산 순간이 짜릿한가  3. 한 라운드 길이가 적당한가
 
 ## 인프라
-- 코드: `~/Documents/mokmok` (이 폴더). Git 원격 `git@github-sungho8:sungho8/mokmok.git`
-  - **sungho8 개인 GitHub 계정** 사용 (SSH 별칭 `github-sungho8`, planner 프로젝트와 동일). 에그스쿨 회사 계정 사용 금지.
-- 호스팅: Firebase 프로젝트 `mokmok-proto` → https://mokmok-proto.web.app (Firebase CLI 로그인 계정: 개인 gmail)
+- 코드: `~/Documents/mokmok` (이 폴더). Git 원격 `https://github.com/sungho8/mokmok.git`, `main` 브랜치에 바로 푸시.
+  - **sungho8 개인 GitHub 계정** 사용. 개인 노트북에서는 `gh` 로그인(sungho8) + `gh auth setup-git`으로 HTTPS 인증. 에그스쿨 회사 계정(`englishegg`) 사용 금지.
+  - (회사 노트북에서는 SSH 별칭 `git@github-sungho8:sungho8/mokmok.git`을 썼음)
+- 개발 환경: Flutter 3.50.1. Android는 Gradle 9.3.1 / AGP 9.1.1 이상 필요(Flutter 3.50 최소 버전). 첫 Android 빌드는 Gradle 받느라 6분 이상 걸림.
+- 호스팅: Firebase 프로젝트 `mokmok-proto` → https://mokmok-proto.web.app (Firebase CLI 로그인 계정: 개인 gmail. 배포가 "Failed to get Firebase project"로 실패하면 토큰 만료 → 사용자가 `firebase login --reauth`)
   - 배포: `flutter build web --release && firebase deploy --only hosting`
   - 테스트용: `?stage=2` 처럼 붙이면 모든 스테이지가 열리고 그 스테이지를 바로 시작
 - 기획서: Notion 개인 페이지 "목목(MokMok) — 게임 기획서" v0.5 (18장 = 로드맵) (page id `428f1e1e-c716-8178-968f-e2d8c2f3f63b`)
@@ -52,40 +56,34 @@
   - 줄이 많은 판(데모: 내 줄 16 + 라이벌 4)은 정산이 40초 넘게 걸림 → 플레이로 길이 확인 필요.
   - 시안: claude.ai 아티팩트 https://claude.ai/artifact/EYoR3Xp4eAu9rHDZoqDnzm ('정산 개편' 페이지, ▶ 모션 v2가 현재 기준)
   - 정산 바로 보기: 웹 `?settle=1` / `?settle=fail`, 앱 `--dart-define=SETTLE=1` (또는 `=fail`)
-  - 시안과 다른 점: '다음'은 기존 결과 화면으로 감(합치지 않음), 속도 토글 없음, 작은 줄은 뒤로 갈수록 빨라짐
+  - 시안과 다른 점: 속도 토글 없음, 작은 줄은 뒤로 갈수록 빨라짐
+  - **(2026-12-01) 결과 화면을 끝 패널로 합침.** 별도 결과 화면(`run_end_screen.dart`, `Screen.result`) 삭제. 끝 패널 = 별/점수 차 + 승급·스테이지 열림 알림 + 영수증 + 기록 3칸 + 해금 카드(새로 해금 / 다음 판 해금 예고) + 큰 버튼('스테이지 N+1 도전' 또는 '바로 다시 하기') + 홈으로 · 정산 다시 보기.
+  - **기획과 다른 결정 (사용자에게 보고함): 진행도 저장 시점을 '다음' 탭 → 정산 시작(`_commitResult`)으로 옮김.** 정산 도중 앱을 꺼도 클리어·해금이 남음. 정산 데모(`?settle=`)는 진행도를 저장하지 않음(`Progress.copy()`).
 - 기획과 다른 결정 (사용자에게 보고함): 목표 점수 수치, 한 번 탭으로 바로 놓기(미리보기/확정 없음), 폭탄은 대상 자동 선택(가장 긴 라이벌 줄), 잠금 중에도 리롤 가능(3칸 전부 새로), 라이트 모드만, 광고는 자리만.
 
 ## 코드 구조
 - `lib/core/` 순수 Dart(Flutter import 금지): board, stones, relics, scoring, rival_ai, run
-- `lib/game_controller.dart` ChangeNotifier 화면 흐름(home→intro→game(+유물 시트)→settlement→result)
+- `lib/game_controller.dart` ChangeNotifier 화면 흐름(home→intro→game(+유물 시트)→settlement(끝 패널이 결과 겸함))
 - `lib/services/storage.dart` shared_preferences 진행도
 - `lib/services/sfx.dart` 소리·진동 (`Fx.I.play(Snd.x)`, `Fx.I.buzz(...)`, 홈·일시정지에서 켜기/끄기 저장). 효과음은 Kenney CC0 팩(Interface Sounds · Impact Sounds · Casino Audio, kenney.nl)을 `tool/import_sfx.sh <zip 푼 폴더>`로 wav 변환 → `assets/sfx/*.wav` (2026-12-01, 직접 합성 소리가 조잡하다는 피드백). 줄 소리 12단계는 유리 종소리를 펜타토닉으로 올린 것(정산 콤보마다 한 음씩). zip은 저장소에 넣지 않음.
   - 웹에서 `MissingPluginException ... audioplayers.global` 이 나오면 옛 빌드 캐시: `.dart_tool/flutter_build/*/web_plugin_registrant.dart` 지우고 다시 빌드, 브라우저도 강력 새로고침.
 - `lib/ui/` theme(색 토큰 C), widgets(board_view, stone_view, common), screens
-- `test/scoring_test.dart`, `tool/simulate.dart`(`dart run tool/simulate.dart 200`)
+- 테스트 88개: `test/scoring_test.dart`, `test/stones_test.dart`, `test/scroll_test.dart`(작은 화면 4종에서 버튼까지 닿는지), `test/flow_test.dart`(한 판 끝까지 두고 정산 전에 저장되는지). 밸런스 봇 `tool/simulate.dart`(`dart run tool/simulate.dart 200`)
 
-## 진행 상태 (2026-12-01, 워크트리 `claude/analyze-markdown-files-136c23`)
-- 미커밋 변경분을 워크트리로 가져와 빌드 확인 완료 (analyze 0, 테스트 25개 통과, 웹·iOS 시뮬·Android 에뮬 빌드 성공).
-- `ios/`, `android/` 추가 (번들 ID `com.sungho8.mokmok`).
-- 유물 개편(위 내용) 구현 + 에뮬레이터에서 스테이지1 통과 → 스테이지2 진입 → 유물 3회 선택 → 정산 → 결과까지 확인.
-- 테스트 환경: 실기기(회사 업무용) 사용 금지. iOS 시뮬 `iPhone 17 Pro (0D024151-…)`, Android 에뮬 `Medium_Phone_API_36.1`(`emulator-5554`). 에뮬 저장공간이 부족해 디버그 APK(151MB)는 설치 안 됨 → `flutter build apk --release --target-platform android-arm64`로 설치. 에뮬에 있는 회사 앱(eggschool.dev)은 건드리지 말 것.
-- Notion 기획서 v0.6으로 갱신 (스테이지 독립, v0.6에서 돌 50종·유물 36종·목표 130/280/620 반영, 밤 무대 정산, 스크롤, 18장 로드맵). 코드와 수치를 바꾸면 17장도 같이 맞출 것.
-- 푸시: 이 브랜치는 이름이 달라 `git push origin HEAD:main` 으로 올림.
-
-## 이전 진행 상태 (2026-12-01 계정 이전 시점)
-- Git: 커밋 1개 `5092282` (첫 프로토타입). 그 이후 변경분은 **아직 미커밋**:
-  판 크기 6×6/8×8 십자, 목표 38/65/150, 줄 연출 4단계(board_view 전면 교체), 정산 연출 개편(settlement_screen 전면 교체), `?stage=N`, 화면 전환(AnimatedSwitcher layoutBuilder), 이 CLAUDE.md.
-- **이 변경분은 한 번도 빌드되지 않았다** (클라우드 환경에서 Flutter 사용 불가였음). 첫 빌드에서 컴파일 에러가 나면 위 파일들부터 볼 것.
-- GitHub: 원격(sungho8/mokmok)은 설정돼 있지만 **아직 푸시 안 됨**.
-- 호스팅: https://mokmok-proto.web.app 에는 **첫 프로토타입(5×5, 목표 30/75/85)** 이 올라가 있음. 위 변경분은 미배포.
-- 사용자에게 안내한 다음 명령 (실행 여부 미확인):
-  `flutter build web --release && git add -A && git commit -m "..." && git push -u origin main && firebase deploy --only hosting`
-- 2스테이지 진입 불가 이슈: 화면 흐름 버그가 아니라 1스테이지 목표(30)가 높아 통과율이 약 50%였던 것으로 판단 → 목표 하향으로 대응. 변경분 배포 후 `?stage=2`로 2·3스테이지까지 실제로 넘어가는지 다시 확인할 것.
-- Notion 기획서는 v0.4로 갱신됨 (17장 "프로토타입 현황"이 이 문서와 같은 수치). 둘 중 하나를 바꾸면 다른 쪽도 맞출 것.
-- 밸런스 시뮬: `tool/balance_sim/` (Python, 코어 규칙 포팅). `cd tool/balance_sim && python3 sim4.py` → 스테이지별 잘 막는 봇/대충 두는 봇 점수 분포. 목표 점수는 이걸로 잡음. Dart판은 `tool/simulate.dart`.
+## 진행 상태 (2026-12-01, 개인 노트북 `main`)
+- 커밋·푸시·배포 모두 최신 (`main` = origin = https://mokmok-proto.web.app). 미커밋 변경 없음.
+- 개인 노트북으로 옮기면서 Flutter 3.35.7 → 3.50.1 (audioplayers ^6.8.1 요구), Gradle/AGP 버전 올림.
+- analyze: 에러·경고 0, info 11개(`package:flutter/material.dart` 사용 중단 예고, 3.47부터 `material_ui`로 이동. 당장 고칠 필요 없음).
+- 정산 끝 패널 + 결과 화면 합치기 완료. 웹(375×600)에서 통과·실패 패널, '바로 다시 하기' 확인. 실제 한 판을 끝까지 두고 끝 패널에서 다음 스테이지로 가는 흐름은 테스트로만 확인했고 기기에서는 아직 안 봄.
+- 테스트 환경: 실기기(회사 업무용) 사용 금지.
+  - Android 에뮬: 개인 노트북에는 `emulator-5554`(API 34). release APK로 설치: `flutter build apk --release --target-platform android-arm64`. (2026-12-01 빌드 직후 `build/` 폴더가 사라져 설치 못 한 적 있음, 원인 미확인.) 에뮬에 회사 앱이 있으면 건드리지 말 것.
+  - iOS 시뮬: 켜져 있지 않았음. CocoaPods 1.12.1이 오래돼 iOS 플러그인 빌드 전 업데이트 필요. Android 라이선스 미동의(`flutter doctor --android-licenses`).
+  - 에뮬이 막히면 웹으로 확인: `flutter build web --release` 후 `python3 -m http.server 8765 --directory build/web`, `?settle=1` / `?settle=fail` / `?stage=N`.
+- **Notion 기획서 17·18장은 아직 이 변경(결과 화면 합치기, 저장 시점) 반영 안 됨.** 이 세션에 Notion 연결이 없었음. 코드와 수치를 바꾸면 17장도 같이 맞출 것.
+- Python 밸런스 시뮬(`tool/balance_sim/`)은 유물 개편 전 규칙이라 참고만. 목표 점수는 `tool/simulate.dart`로 잡음.
 
 ## 다음 할 일 (Notion 18장 로드맵과 같음)
-- 1단계 플레이 검증: (사운드·햅틱, 정산 v2 완료) → 정산 끝 패널 + 결과 화면 합치기 → 별점 저장(홈 타일 표시) → 플레이 기록(판 시간 등) → 지인 테스트 3~5명
+- 1단계 플레이 검증: (사운드·햅틱, 정산 v2, 정산 끝 패널 + 결과 화면 합치기 완료) → 별점 저장(홈 타일 표시) → 플레이 기록(판 시간 등) → 지인 테스트 3~5명
 - 2단계 빌드 깊이: (돌 50종·유물 36종·길게 눌러 효과 보기·목표 재조정 완료) → 유물 등급 재설계, 돌·유물 밸런스 플레이 확인
 - 3단계 스테이지 확장: 8스테이지(보스 중력), 라이벌 턴당 2개 + 차감 배율, 9×9
 - 4단계 출시 준비: 튜토리얼, 다크모드, 실제 광고·광고 제거 결제, 스토어 자산·상표, TestFlight/Play 내부 테스트
