@@ -47,8 +47,8 @@
 - 목표 점수는 `dart run tool/simulate.dart 600` (높은 등급 돌을 먼저 고르고, 유물은 예상 점수 기준으로 고르는 봇)으로 잡음 (돌 50종 추가 후): 처음 돌 17종 93% / 86% / 60%, 전부 해금(`full`) 83% / 71% / 50%, 유물 무작위(`random`) 78% / 54% / 32%. 봇은 조건부 돌의 조건을 안 맞춰서 실제보다 낮게 나옴.
 - 오목 순혈은 5목 계획 없이 고르면 점수가 거의 0이 됨 (고위험 유물). 의도대로인지 플레이로 확인 필요.
 - Python 시뮬(`tool/balance_sim/`)은 유물 개편 전 규칙이라 지금 목표와 안 맞음.
-- 줄 연출 4단계(`lib/ui/widgets/board_view.dart`의 `heatFor`): ~5 노랑 / 6~14 금빛 글로우 / 15~39 금빛 흐름+반짝이+배지 / 40+ 무지개+별가루. 줄 생성 시 링·파티클·+N.
-- 정산(`settlement_screen.dart`, 밤 무대 v2 = 감점 먼저 + 점수 내역): 시작 카드("내 줄 + 유물 − 라이벌 줄 = 합계") → ① 라이벌 감점(합계가 0 아래로 내려갈 수 있음, 주황) → ② 내 줄(작은 줄부터) → ③ 보너스(유물·돌, 탐욕돌은 음수). 장마다 카드. 목표 돌파 뒤에 깎이는 일 없음. 위에 내역 칩 3개(내 줄 / 보너스 / 감점), 점수 칩이 해당 칸으로 날아감. 모든 줄에 계산식 칩(작은 줄은 빠르게, 라이벌은 주황 칩), 계산 중인 줄 밖 칸은 어둡게. 끝 패널에 영수증. 효과 문구는 영어(Nice! / Great! / INSANE!! / Ouch! / Fire! / Block! / GOAL CLEAR!), 설명 글은 한국어. 통과 = 별 3개(목표 / 1.5배 / 2배, 저장 안 함), 실패 = 'n점 차' + 가장 크게 깎은 라이벌 줄. 탭하면 건너뛰기, '정산 다시 보기'.
+- 줄 연출 4단계(`lib/ui/widgets/board_view.dart`의 `heatFor`): ~5 노랑 / 6~14 금빛 글로우 / 15~39 금빛 흐름+반짝이+배지 / 40+ 진한 금빛 반짝임+별가루. 줄 생성 시 링·파티클·+N.
+- 정산(`settlement_screen.dart`, 밤 무대 v3 = 3단 단순화, 2026-12-01 "화면 복잡·연출 싸 보임·점수 흐름 안 와닿음·무지개 네온 싫음" 피드백): 위 합계 + 목표 막대 하나 / 가운데 판 / 아래 지금 계산 중인 줄 카드 하나(장 이름 · 계산식 한 줄 · 큰 점수). 순서는 ① 라이벌 감점 → ② 내 줄(작은 줄부터) → ③ 보너스. 줄 점수는 판에서 합계로 날아감. 장 구분 카드·내역 칩 3개·콤보 배지·아래 기록 줄은 없앰(내역은 끝 패널 영수증에만). 색은 남색 + 초록·금색·주황만, 무지개는 금빛 반짝임(`goldShimmer`)으로 바꿈(게임 중 판 연출도). 효과 문구 영어(Nice! / Great! / INSANE!! / Ouch! / Fire! / Block! / GOAL CLEAR!). 통과 = 별 3개(목표 / 1.5배 / 2배, 저장 안 함), 실패 = 'n점 차' + 가장 크게 깎은 라이벌 줄. 탭하면 건너뛰기, '정산 다시 보기'.
   - 줄이 많은 판(데모: 내 줄 16 + 라이벌 4)은 정산이 40초 넘게 걸림 → 플레이로 길이 확인 필요.
   - 시안: claude.ai 아티팩트 https://claude.ai/artifact/EYoR3Xp4eAu9rHDZoqDnzm ('정산 개편' 페이지, ▶ 모션 v2가 현재 기준)
   - 정산 바로 보기: 웹 `?settle=1` / `?settle=fail`, 앱 `--dart-define=SETTLE=1` (또는 `=fail`)
@@ -59,7 +59,7 @@
 - `lib/core/` 순수 Dart(Flutter import 금지): board, stones, relics, scoring, rival_ai, run
 - `lib/game_controller.dart` ChangeNotifier 화면 흐름(home→intro→game(+유물 시트)→settlement→result)
 - `lib/services/storage.dart` shared_preferences 진행도
-- `lib/services/sfx.dart` 소리·진동 (`Fx.I.play(Snd.x)`, `Fx.I.buzz(...)`, 홈·일시정지에서 켜기/끄기 저장). 효과음은 `python3 tool/make_sfx.py`로 직접 합성 → `assets/sfx/*.wav` (외부 음원 없음). 줄 소리 12단계는 펜타토닉으로 올라감(정산 콤보마다 한 음씩).
+- `lib/services/sfx.dart` 소리·진동 (`Fx.I.play(Snd.x)`, `Fx.I.buzz(...)`, 홈·일시정지에서 켜기/끄기 저장). 효과음은 Kenney CC0 팩(Interface Sounds · Impact Sounds · Casino Audio, kenney.nl)을 `tool/import_sfx.sh <zip 푼 폴더>`로 wav 변환 → `assets/sfx/*.wav` (2026-12-01, 직접 합성 소리가 조잡하다는 피드백). 줄 소리 12단계는 유리 종소리를 펜타토닉으로 올린 것(정산 콤보마다 한 음씩). zip은 저장소에 넣지 않음.
   - 웹에서 `MissingPluginException ... audioplayers.global` 이 나오면 옛 빌드 캐시: `.dart_tool/flutter_build/*/web_plugin_registrant.dart` 지우고 다시 빌드, 브라우저도 강력 새로고침.
 - `lib/ui/` theme(색 토큰 C), widgets(board_view, stone_view, common), screens
 - `test/scoring_test.dart`, `tool/simulate.dart`(`dart run tool/simulate.dart 200`)

@@ -27,16 +27,22 @@ String heatWord(Heat h) => switch (h) {
       Heat.epic => 'INSANE!!',
     };
 
-/// 무지개 색 (epic 단계). t 는 0..1 주기.
-Color rainbow(double t, {double s = 0.75, double v = 1, double a = 1}) =>
-    HSVColor.fromAHSV(a, (t * 360) % 360, s, v).toColor();
+/// 금빛 반짝임 (epic 단계). t 는 0..1 주기.
+/// 진한 금색 ↔ 밝은 크림색을 오가며, s 가 낮을수록 흰색에 가깝다.
+Color goldShimmer(double t, {double s = 0.75, double v = 1, double a = 1}) {
+  final k = (sin(t * 2 * pi) + 1) / 2;
+  final gold = Color.lerp(const Color(0xFFF59E0B), const Color(0xFFFFF1C2), k)!;
+  final c = Color.lerp(Colors.white, gold, s.clamp(0.0, 1.0))!;
+  final hsv = HSVColor.fromColor(c);
+  return hsv.withValue((hsv.value * v).clamp(0.0, 1.0)).withAlpha(a).toColor();
+}
 
 String _keyOf(LineResult l) =>
     '${l.line.mine ? 'm' : 'r'}${l.line.cells.join(',')}';
 
 /// 판 그리기.
 /// - 줄은 돌 밑에 빛줄기(beam)로 이어 그린다. 점수가 높을수록 굵고 화려해진다.
-///   low: 노란 줄 · mid: 숨 쉬는 글로우 · high: 금빛 반짝임 + 점수 배지 · epic: 무지개 + 별가루
+///   low: 노란 줄 · mid: 숨 쉬는 글로우 · high: 금빛 반짝임 + 점수 배지 · epic: 진한 금빛 + 별가루
 /// - 줄이 새로 생기거나 점수가 오르면 그 자리에서 터지는 연출(링 + 파티클 + 점수)이 나온다.
 class BoardView extends StatefulWidget {
   const BoardView({
@@ -330,7 +336,7 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
         Heat.mid => const Color(0xFFFDE68A),
         Heat.high => Color.lerp(const Color(0xFFFCD34D),
             const Color(0xFFFFF7D6), (sin(t * pi * 2) + 1) / 2 * 0.5)!,
-        Heat.epic => rainbow(t + i * 0.03, s: 0.28),
+        Heat.epic => goldShimmer(t + i * 0.03, s: 0.28),
       };
     } else if (rival) {
       bg = dark ? BoardDark.rivalCell : C.rivalSoft;
@@ -550,11 +556,11 @@ class _BeamPainter extends CustomPainter {
             b,
             Paint()
               ..color =
-                  rainbow(t * 2, s: 0.8).withValues(alpha: 0.55 + 0.3 * pulse)
+                  goldShimmer(t * 2, s: 0.8).withValues(alpha: 0.55 + 0.3 * pulse)
               ..strokeWidth = s * 1.05 * boost
               ..strokeCap = cap
               ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.3));
-        final colors = [for (var k = 0; k < 7; k++) rainbow(t * 1.5 + k / 6)];
+        final colors = [for (var k = 0; k < 7; k++) goldShimmer(t * 1.5 + k / 6)];
         canvas.drawLine(
             a,
             b,
@@ -632,7 +638,7 @@ class _FxPainter extends CustomPainter {
           ? const Offset(0, 1)
           : Offset(-dir.dy, dir.dx) / dir.distance;
       final p = Offset.lerp(a, b, along)! + normal * side;
-      final color = h == Heat.epic ? rainbow(phase + t) : Colors.white;
+      final color = h == Heat.epic ? goldShimmer(phase + t) : Colors.white;
       _star(canvas, p, s * (0.12 + 0.14 * tw), color.withValues(alpha: tw));
     }
   }
@@ -680,7 +686,7 @@ class _FxPainter extends CustomPainter {
       fill.shader = ui.Gradient.linear(
           Offset(-w / 2, 0),
           Offset(w / 2, 0),
-          [rainbow(t), rainbow(t + 0.33), rainbow(t + 0.66)],
+          [goldShimmer(t), goldShimmer(t + 0.33), goldShimmer(t + 0.66)],
           const [0, 0.5, 1]);
     } else {
       fill.color = C.gold;
@@ -710,7 +716,7 @@ class _FxPainter extends CustomPainter {
             Heat.low => const Color(0xFFF59E0B),
             Heat.mid => const Color(0xFFF59E0B),
             Heat.high => C.gold,
-            Heat.epic => rainbow(p * 2),
+            Heat.epic => goldShimmer(p * 2),
           };
     final ease = Curves.easeOutCubic.transform(p);
     final fade = (1 - p).clamp(0.0, 1.0);
@@ -745,7 +751,7 @@ class _FxPainter extends CustomPainter {
       final dist = s * (0.8 + rng.nextDouble() * 1.6) * power * ease;
       final pos =
           c + Offset(cos(ang), sin(ang)) * dist + Offset(0, s * 0.6 * p * p);
-      final col = h == Heat.epic && mine ? rainbow(k / n + p) : base;
+      final col = h == Heat.epic && mine ? goldShimmer(k / n + p) : base;
       final r = s * (0.06 + rng.nextDouble() * 0.08) * (1 - p * 0.5);
       if (k.isEven) {
         canvas.drawCircle(pos, r, Paint()..color = col.withValues(alpha: fade));
@@ -766,7 +772,7 @@ class _FxPainter extends CustomPainter {
           fontSize: max(14.0, s * (0.42 + h.index * 0.1)) * (mine ? 1.0 : 0.85),
           color: (mine
                   ? (h == Heat.epic
-                      ? rainbow(p * 2, v: 0.85)
+                      ? goldShimmer(p * 2, v: 0.85)
                       : const Color(0xFFB45309))
                   : C.rivalInk)
               .withValues(alpha: fade),

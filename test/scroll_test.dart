@@ -107,7 +107,6 @@ void main() {
         for (var i = 0; i < 2000 && find.text('다음').evaluate().isEmpty; i++) {
           await t.pump(const Duration(milliseconds: 50));
           for (final s in [
-            '정산 방법',
             '라이벌 감점',
             'Ouch!',
             '내 줄',
@@ -126,7 +125,7 @@ void main() {
           await t.pump(const Duration(milliseconds: 100));
         }
         expect(find.text('다음'), findsWidgets);
-        expect(seen.indexOf('정산 방법'), 0);
+        expect(seen.indexOf('라이벌 감점'), 0);
         expect(seen.indexOf('라이벌 감점'), lessThan(seen.indexOf('Ouch!')));
         expect(negative, isTrue, reason: '감점이 먼저라 합계가 0 아래로 내려가야 함');
         expect(seen.contains('GOAL CLEAR!'), !fail);

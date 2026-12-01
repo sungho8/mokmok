@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 효과음 이름 (assets/sfx/<이름>.wav, tool/make_sfx.py 로 생성).
+/// 효과음 이름 (assets/sfx/<이름>.wav, Kenney CC0 음원을 tool/import_sfx.sh 로 변환).
 abstract final class Snd {
   static const tap = 'tap';
   static const place = 'place';
