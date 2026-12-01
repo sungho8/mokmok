@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mokmok/core/board.dart';
 import 'package:mokmok/core/relics.dart';
@@ -55,12 +57,14 @@ void main() {
   });
 
   test('더하기 먼저, 곱하기 나중: 삼목돌 + 배율돌 3목 = (3+3)×2', () {
-    final b = _board(['MMM'], {(0, 0): StoneKind.three, (1, 0): StoneKind.mult});
+    final b =
+        _board(['MMM'], {(0, 0): StoneKind.three, (1, 0): StoneKind.mult});
     expect(Scorer.score(b, {}).total, 12);
   });
 
   test('배율돌 두 개면 ×4', () {
-    final b = _board(['MMMMM'], {(0, 0): StoneKind.mult, (4, 0): StoneKind.mult});
+    final b =
+        _board(['MMMMM'], {(0, 0): StoneKind.mult, (4, 0): StoneKind.mult});
     expect(Scorer.score(b, {}).total, 40);
   });
 
@@ -77,7 +81,8 @@ void main() {
   });
 
   test('형제돌 2개가 같은 줄이면 ×4', () {
-    final b = _board(['MMMM'], {(0, 0): StoneKind.sibling, (1, 0): StoneKind.sibling});
+    final b = _board(
+        ['MMMM'], {(0, 0): StoneKind.sibling, (1, 0): StoneKind.sibling});
     expect(Scorer.score(b, {}).total, 16);
   });
 
@@ -124,8 +129,8 @@ void main() {
 
     test('중앙 장악: 한가운데 칸을 지나는 줄 ×2', () {
       // 6×6의 한가운데는 (2..3, 2..3)
-      final b = _board(
-          ['MMM...', '......', '..MMM.', '......', '......', '......']);
+      final b =
+          _board(['MMM...', '......', '..MMM.', '......', '......', '......']);
       expect(Scorer.score(b, {Relic.center}).total, 3 + 3 * 2);
     });
 
@@ -199,8 +204,43 @@ void main() {
       expect(offer.length, 3);
       expect(offer.toSet().length, 3);
       expect(offer, isNot(contains(Relic.aesthete)));
-      expect(offer.every((r) => relicDefs[r]!.grade == RelicGrade.common),
-          isTrue);
+      expect(
+          offer.every((r) => relicDefs[r]!.grade == RelicGrade.common), isTrue);
     });
+  });
+
+  test('정산 내역(parts)으로 다시 계산해도 줄 점수와 같다', () {
+    final rng = Random(7);
+    final kinds = StoneKind.values;
+    for (var k = 0; k < 300; k++) {
+      final b = Board.blank(7, 7);
+      for (var i = 0; i < b.cells.length; i++) {
+        final r = rng.nextDouble();
+        b.cells[i] = r < 0.5 ? Cell.mine : (r < 0.85 ? Cell.rival : Cell.empty);
+        if (b.cells[i] == Cell.mine && rng.nextDouble() < 0.3) {
+          b.kinds[i] = kinds[rng.nextInt(kinds.length)];
+        }
+      }
+      final relics = {
+        for (final r in Relic.values)
+          if (rng.nextDouble() < 0.3) r
+      };
+      final res = Scorer.score(b, relics);
+      for (final l in res.mine) {
+        var base = Scorer.baseFor(l.line.length);
+        var add = 0, mult = 1;
+        for (final p in l.parts) {
+          switch (p.kind) {
+            case PartKind.base:
+              base *= p.value;
+            case PartKind.add:
+              add += p.value;
+            case PartKind.mult:
+              mult *= p.value;
+          }
+        }
+        expect((base + add) * mult, l.total, reason: l.tags.join(','));
+      }
+    }
   });
 }

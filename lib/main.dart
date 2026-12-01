@@ -27,10 +27,14 @@ class MokMokApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       theme: buildTheme(),
       home: Scaffold(
-        body: PhoneFrame(
-          child: ListenableBuilder(
-            listenable: controller,
-            builder: (context, _) => AnimatedSwitcher(
+        body: ListenableBuilder(
+          listenable: controller,
+          builder: (context, _) => PhoneFrame(
+            // 정산은 밤 무대: 바깥 여백까지 어둡게.
+            color: controller.screen == Screen.settlement
+                ? const Color(0xFF060912)
+                : C.bg,
+            child: AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),
               // 이전 화면은 바로 치우고 새 화면만 페이드인 (두 화면이 겹쳐 보이지 않게).
               layoutBuilder: (current, previous) =>

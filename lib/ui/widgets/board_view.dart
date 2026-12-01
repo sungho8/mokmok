@@ -53,6 +53,8 @@ class BoardView extends StatefulWidget {
     this.enabled = true,
     this.bursts = true,
     this.badges = true,
+    this.dark = false,
+    this.dimOthers = false,
   });
 
   final Board board;
@@ -76,6 +78,12 @@ class BoardView extends StatefulWidget {
 
   /// high 이상 줄 끝에 점수 배지.
   final bool badges;
+
+  /// 정산(밤 무대)용 어두운 판.
+  final bool dark;
+
+  /// focusLine 이 아닌 칸을 어둡게 (큰 줄 집중).
+  final bool dimOthers;
 
   @override
   State<BoardView> createState() => _BoardViewState();
@@ -183,6 +191,7 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
       }
     }
     final focusCells = widget.focusLine?.line.cells.toSet() ?? const <int>{};
+    final dimming = widget.dimOthers && widget.focusLine != null;
 
     Widget grid(Widget Function(int i) cellBuilder) => Padding(
           padding: const EdgeInsets.all(pad),
@@ -208,7 +217,8 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
     // 돌 층은 매 프레임 다시 그릴 필요가 없다.
     final stones = IgnorePointer(
       child: RepaintBoundary(
-        child: grid((i) => _stone(i, cell, focusCells.contains(i))),
+        child: grid((i) => _dim(dimming && !focusCells.contains(i),
+            _stone(i, cell, focusCells.contains(i)))),
       ),
     );
 
@@ -220,13 +230,21 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
         return Container(
           width: widget.width,
           decoration: BoxDecoration(
-              color: C.surface, borderRadius: BorderRadius.circular(16)),
+            color: widget.dark ? BoardDark.board : C.surface,
+            borderRadius: BorderRadius.circular(16),
+            // 테두리는 폭을 줄이지 않도록 그림자로.
+            boxShadow: widget.dark
+                ? const [BoxShadow(color: BoardDark.edge, spreadRadius: 1)]
+                : null,
+          ),
           child: Stack(
             clipBehavior: Clip.none,
             children: [
               // 1) 칸 배경 + 탭
-              grid((i) => _bg(i, cell, radius, heatOf[i],
-                  rivalCells.contains(i), focusCells.contains(i), t)),
+              grid((i) => _dim(
+                  dimming && !focusCells.contains(i),
+                  _bg(i, cell, radius, heatOf[i], rivalCells.contains(i),
+                      focusCells.contains(i), t))),
               // 2) 빛줄기
               Positioned.fill(
                 child: IgnorePointer(
@@ -237,6 +255,7 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
                       lines: widget.lines,
                       focus: widget.focusLine,
                       focusProgress: widget.focusProgress,
+                      dimOthers: dimming,
                       t: t,
                     ),
                   ),
@@ -266,6 +285,11 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
     );
   }
 
+  Widget _dim(bool on, Widget child) => AnimatedOpacity(
+      opacity: on ? 0.28 : 1,
+      duration: const Duration(milliseconds: 250),
+      child: child);
+
   Widget _bg(int i, double size, double radius, Heat? heat, bool rival,
       bool focus, double t) {
     final board = widget.board;
@@ -276,13 +300,16 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
         width: size,
         height: size,
         decoration: BoxDecoration(
-            color: const Color(0xFFD1D5DB),
+            color: widget.dark ? BoardDark.lock : const Color(0xFFD1D5DB),
             borderRadius: BorderRadius.circular(radius)),
-        child: Icon(Icons.lock_rounded, size: size * 0.42, color: Colors.white),
+        child: Icon(Icons.lock_rounded,
+            size: size * 0.42,
+            color: widget.dark ? BoardDark.board : Colors.white),
       );
     }
 
-    Color bg = C.cell;
+    final dark = widget.dark;
+    Color bg = dark ? BoardDark.cell : C.cell;
     if (heat != null) {
       bg = switch (heat) {
         Heat.low => const Color(0xFFFEF3C7),
@@ -292,9 +319,10 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
         Heat.epic => rainbow(t + i * 0.03, s: 0.28),
       };
     } else if (rival) {
-      bg = C.rivalSoft;
+      bg = dark ? BoardDark.rivalCell : C.rivalSoft;
     }
     if (focus && heat == null && c == Cell.mine) bg = C.line;
+    if (focus && c == Cell.rival && dark) bg = BoardDark.rivalFocus;
 
     final canTap = widget.enabled && c == Cell.empty && widget.onTap != null;
     return GestureDetector(
@@ -321,7 +349,7 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
       stone = StoneView(
           kind: widget.board.kinds[i] ?? StoneKind.basic,
           size: size * 0.78,
-          cut: C.cell);
+          cut: widget.dark ? BoardDark.cell : C.cell);
     } else if (c == Cell.rival) {
       stone = StoneView(kind: StoneKind.basic, size: size * 0.78, rival: true);
     }
@@ -352,6 +380,16 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
   }
 }
 
+/// 어두운 판(정산 밤 무대) 색.
+class BoardDark {
+  static const board = Color(0xFF0F1830);
+  static const edge = Color(0xFF22304F);
+  static const cell = Color(0xFF18233D);
+  static const lock = Color(0xFF2A3550);
+  static const rivalCell = Color(0xFF4A2A17);
+  static const rivalFocus = Color(0xFF7C3A12);
+}
+
 /// 칸 좌표 → 화면 좌표.
 class _Geo {
   const _Geo(this.pad, this.gap, this.cell);
@@ -377,6 +415,7 @@ class _BeamPainter extends CustomPainter {
     required this.focus,
     required this.focusProgress,
     required this.t,
+    this.dimOthers = false,
   });
 
   final Board board;
@@ -385,15 +424,27 @@ class _BeamPainter extends CustomPainter {
   final LineResult? focus;
   final double focusProgress;
   final double t;
+  final bool dimOthers;
 
   @override
   void paint(Canvas canvas, Size size) {
     // 낮은 단계부터 그려서 화려한 줄이 위로 오게.
     final sorted = [...lines]..sort((a, b) =>
         (a.line.mine ? a.total : -1).compareTo(b.line.mine ? b.total : -1));
+    // 큰 줄 집중 중이면 다른 줄 빛줄기는 어둡게.
+    if (dimOthers) {
+      canvas.saveLayer(Offset.zero & size,
+          Paint()..color = const Color.fromRGBO(0, 0, 0, 0.25));
+    }
     for (final l in sorted) {
       final isFocus = focus != null && _keyOf(l) == _keyOf(focus!);
-      _beam(canvas, l, isFocus ? focusProgress : 1, isFocus);
+      if (isFocus) continue;
+      _beam(canvas, l, 1, false);
+    }
+    if (dimOthers) canvas.restore();
+    for (final l in sorted) {
+      final isFocus = focus != null && _keyOf(l) == _keyOf(focus!);
+      if (isFocus) _beam(canvas, l, focusProgress, true);
     }
     if (focus != null && !lines.any((l) => _keyOf(l) == _keyOf(focus!))) {
       _beam(canvas, focus!, focusProgress, true);

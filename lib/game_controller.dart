@@ -22,6 +22,48 @@ class GameController extends ChangeNotifier {
       testMode = true;
       startStage((q - 1).clamp(0, stageDefs.length - 1).toInt());
     }
+    // 테스트용: 웹 주소 ?settle=1 (통과) / ?settle=fail (실패) 이면 정해진 판으로 정산 화면부터.
+    // 앱 빌드에서는 --dart-define=SETTLE=1 (또는 fail).
+    const settleDefine = String.fromEnvironment('SETTLE');
+    final demo = Uri.base.queryParameters['settle'] ??
+        (settleDefine.isEmpty ? null : settleDefine);
+    if (demo != null) {
+      testMode = true;
+      _demoSettlement(fail: demo == 'fail');
+    }
+  }
+
+  void _demoSettlement({required bool fail}) {
+    startStage(0);
+    final r = run!;
+    if (!fail) r.relics.addAll([Relic.edge, Relic.crossroad, Relic.fourMaster]);
+    final s = stage = r.startStage();
+    // 실패 판은 배율돌을 빼서 목표에 조금 못 미치게.
+    final layout = 'T M M M R M / M R ${fail ? 'M' : 'X'} S S R / T R M M M M / '
+        'R M P M R R / M M M R R M / T M R R R M';
+    final rows = layout.split('/').map((e) => e.trim().split(' ')).toList();
+    for (var y = 0; y < rows.length; y++) {
+      for (var x = 0; x < rows[y].length; x++) {
+        final i = s.board.index(x, y);
+        final t = rows[y][x];
+        s.board.cells[i] = t == 'R' ? Cell.rival : Cell.mine;
+        final kind = switch (t) {
+          'T' => StoneKind.three,
+          'S' => StoneKind.four,
+          'X' => StoneKind.mult,
+          'P' => StoneKind.five,
+          _ => null,
+        };
+        if (kind != null) s.board.kinds[i] = kind;
+      }
+    }
+    result = Scorer.score(s.board, r.relics);
+    lastPassed = result!.total >= s.target;
+    for (final l in result!.mine) {
+      bestLine = max(bestLine, l.total);
+      if (l.line.length == 5) fives++;
+    }
+    screen = Screen.settlement;
   }
 
   final Progress progress;

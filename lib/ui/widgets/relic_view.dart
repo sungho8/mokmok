@@ -20,6 +20,8 @@ const _icons = {
   Relic.luxury: Icons.diamond_rounded,
 };
 
+IconData relicIcon(Relic r) => _icons[r]!;
+
 Color gradeColor(RelicGrade g) => switch (g) {
       RelicGrade.common => C.tier[2]!,
       RelicGrade.rare => C.tier[3]!,
