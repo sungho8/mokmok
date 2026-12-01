@@ -7,8 +7,8 @@ import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/stone_view.dart';
 
-/// 런 종료. "한 판만 더"를 위해 다시 하기를 가장 크게, 아쉬움(부족한 점수)과
-/// 다음 해금을 같이 보여 준다.
+/// 판 결과. "한 판만 더"를 위해 다시 하기(또는 다음 스테이지)를 가장 크게,
+/// 아쉬움(부족한 점수)과 다음 해금을 같이 보여 준다.
 class RunEndScreen extends StatelessWidget {
   const RunEndScreen({super.key, required this.c});
   final GameController c;
@@ -18,7 +18,8 @@ class RunEndScreen extends StatelessWidget {
     final p = c.progress;
     final r = c.result!;
     final s = c.stage!;
-    final cleared = c.runCleared;
+    final cleared = c.lastPassed;
+    final hasNext = cleared && !c.run!.isLastStage;
     final next = p.nextUnlock;
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 24, 20, 28),
@@ -35,68 +36,78 @@ class RunEndScreen extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Text(
-            cleared ? '런 클리어!' : '스테이지 ${s.def.number}에서 멈췄어요',
+            cleared
+                ? '스테이지 ${s.def.number} 클리어!'
+                : '스테이지 ${s.def.number}에서 멈췄어요',
             textAlign: TextAlign.center,
             style: ts(26, w: FontWeight.w800),
           ),
           const SizedBox(height: 6),
           Text(
-            cleared
-                ? (c.rankedUp
-                    ? '${rankLabel(p.rank + 1)} → ${rankLabel(p.rank)} 승급! 목표 점수가 올라가요'
-                    : '최고 급수예요')
-                : '${s.def.shapeLabel} · ${s.def.boardLabel}',
+            c.rankedUp
+                ? '${rankLabel(p.rank + 1)} → ${rankLabel(p.rank)} 승급! 목표 점수가 올라가요'
+                : c.stageUnlocked
+                    ? '스테이지 ${s.def.number + 1}이 열렸어요'
+                    : '${s.def.shapeLabel} · ${s.def.boardLabel}',
             textAlign: TextAlign.center,
             style: ts(14, w: FontWeight.w400, c: C.muted),
           ),
           const SizedBox(height: 20),
-          if (!cleared)
-            Container(
-              padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                  color: C.surface, borderRadius: BorderRadius.circular(16)),
-              child: Row(
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text('라운드 점수',
-                          style: ts(12, w: FontWeight.w400, c: C.muted)),
-                      const SizedBox(height: 2),
-                      Text.rich(TextSpan(children: [
-                        TextSpan(
-                            text: '${r.total}',
-                            style: ts(30, w: FontWeight.w800)),
-                        TextSpan(
-                            text: ' / ${s.target}', style: ts(17, c: C.muted)),
-                      ])),
-                    ],
-                  ),
-                  const Spacer(),
-                  Text('${c.endShortfall}점 부족',
-                      style: ts(15, w: FontWeight.w800, c: C.danger)),
-                ],
-              ),
+          Container(
+            padding: const EdgeInsets.all(16),
+            decoration: BoxDecoration(
+                color: C.surface, borderRadius: BorderRadius.circular(16)),
+            child: Row(
+              children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('라운드 점수',
+                        style: ts(12, w: FontWeight.w400, c: C.muted)),
+                    const SizedBox(height: 2),
+                    Text.rich(TextSpan(children: [
+                      TextSpan(
+                          text: '${r.total}',
+                          style: ts(30, w: FontWeight.w800)),
+                      TextSpan(
+                          text: ' / ${s.target}', style: ts(17, c: C.muted)),
+                    ])),
+                  ],
+                ),
+                const Spacer(),
+                cleared
+                    ? Text('${r.total - s.target}점 초과',
+                        style: ts(15, w: FontWeight.w800, c: C.primaryInk))
+                    : Text('${c.endShortfall}점 부족',
+                        style: ts(15, w: FontWeight.w800, c: C.danger)),
+              ],
             ),
+          ),
           const SizedBox(height: 8),
           Row(children: [
-            Expanded(child: _stat('${c.runFives}', '만든 5목')),
+            Expanded(child: _stat('${c.fives}', '만든 5목')),
             const SizedBox(width: 8),
-            Expanded(child: _stat('${c.runBestLine}', '최고 줄 점수')),
+            Expanded(child: _stat('${c.bestLine}', '최고 줄 점수')),
             const SizedBox(width: 8),
-            Expanded(child: _stat('${c.run!.relics.length}', '모은 유물')),
+            Expanded(child: _stat('${c.run!.relics.length}', '고른 유물')),
           ]),
           const SizedBox(height: 8),
           if (c.newlyUnlocked != null)
-            _unlock(c.newlyUnlocked!, '새 돌 해금!', '다음 런부터 상점에 나와요')
+            _unlock(c.newlyUnlocked!, '새 돌 해금!', '다음 판부터 상점에 나와요')
           else if (next != null)
-            _unlock(next, '다음 런을 끝내면 해금', stoneDefs[next]!.effect,
+            _unlock(next, '다음 판을 끝내면 해금', stoneDefs[next]!.effect,
                 locked: true),
           const Spacer(),
-          BigButton(
-              label: cleared ? '다음 급수 도전' : '바로 다시 하기',
-              icon: Icons.replay_rounded,
-              onTap: c.startRun),
+          if (hasNext)
+            BigButton(
+                label: '스테이지 ${s.def.number + 1} 도전',
+                icon: Icons.arrow_forward_rounded,
+                onTap: c.nextStage)
+          else
+            BigButton(
+                label: c.rankedUp ? '${rankLabel(p.rank)}로 다시 도전' : '바로 다시 하기',
+                icon: Icons.replay_rounded,
+                onTap: c.retry),
           const SizedBox(height: 8),
           BigButton(label: '홈으로', primary: false, height: 52, onTap: c.goHome),
         ],

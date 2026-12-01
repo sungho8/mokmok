@@ -5,7 +5,6 @@ import 'services/storage.dart';
 import 'ui/screens/game_screen.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/screens/intro_screen.dart';
-import 'ui/screens/relic_screen.dart';
 import 'ui/screens/run_end_screen.dart';
 import 'ui/screens/settlement_screen.dart';
 import 'ui/theme.dart';
@@ -33,6 +32,9 @@ class MokMokApp extends StatelessWidget {
             listenable: controller,
             builder: (context, _) => AnimatedSwitcher(
               duration: const Duration(milliseconds: 220),
+              // 이전 화면은 바로 치우고 새 화면만 페이드인 (두 화면이 겹쳐 보이지 않게).
+              layoutBuilder: (current, previous) =>
+                  current ?? const SizedBox.shrink(),
               child: KeyedSubtree(
                 key: ValueKey(controller.screen),
                 child: _screen(controller),
@@ -49,7 +51,6 @@ class MokMokApp extends StatelessWidget {
         Screen.intro => IntroScreen(c: c),
         Screen.game => GameScreen(c: c),
         Screen.settlement => SettlementScreen(c: c),
-        Screen.relic => RelicScreen(c: c),
-        Screen.runEnd => RunEndScreen(c: c),
+        Screen.result => RunEndScreen(c: c),
       };
 }

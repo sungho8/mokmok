@@ -1,70 +1,274 @@
+import 'dart:math';
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
 
 import '../../core/board.dart';
+import '../../core/scoring.dart';
 import '../../core/stones.dart';
 import '../theme.dart';
 import 'stone_view.dart';
 
-/// 판 그리기. 줄에 속한 칸은 노랑(내 줄)·주황(라이벌 줄)으로 칠한다.
-class BoardView extends StatelessWidget {
+/// 줄 점수에 따른 연출 단계.
+enum Heat { low, mid, high, epic }
+
+Heat heatFor(int score) {
+  if (score >= 40) return Heat.epic;
+  if (score >= 15) return Heat.high;
+  if (score >= 6) return Heat.mid;
+  return Heat.low;
+}
+
+/// 단계별 이름 (정산 콜아웃 등).
+String heatWord(Heat h) => switch (h) {
+      Heat.low => '',
+      Heat.mid => '좋아요!',
+      Heat.high => '대박!',
+      Heat.epic => '미쳤다!!',
+    };
+
+/// 무지개 색 (epic 단계). t 는 0..1 주기.
+Color rainbow(double t, {double s = 0.75, double v = 1, double a = 1}) =>
+    HSVColor.fromAHSV(a, (t * 360) % 360, s, v).toColor();
+
+String _keyOf(LineResult l) =>
+    '${l.line.mine ? 'm' : 'r'}${l.line.cells.join(',')}';
+
+/// 판 그리기.
+/// - 줄은 돌 밑에 빛줄기(beam)로 이어 그린다. 점수가 높을수록 굵고 화려해진다.
+///   low: 노란 줄 · mid: 숨 쉬는 글로우 · high: 금빛 반짝임 + 점수 배지 · epic: 무지개 + 별가루
+/// - 줄이 새로 생기거나 점수가 오르면 그 자리에서 터지는 연출(링 + 파티클 + 점수)이 나온다.
+class BoardView extends StatefulWidget {
   const BoardView({
     super.key,
     required this.board,
     required this.width,
-    this.mineLine = const {},
-    this.rivalLine = const {},
-    this.focus = const {},
+    this.lines = const [],
+    this.focusLine,
+    this.focusProgress = 1,
     this.lastPlaced,
     this.lastRival = const [],
     this.lastBombed,
     this.onTap,
     this.enabled = true,
+    this.bursts = true,
+    this.badges = true,
   });
 
   final Board board;
   final double width;
-  final Set<int> mineLine;
-  final Set<int> rivalLine;
 
-  /// 정산 중 지금 계산하는 줄.
-  final Set<int> focus;
+  /// 점수가 나는 줄 (내 줄 + 라이벌 줄).
+  final List<LineResult> lines;
+
+  /// 정산 중 지금 계산하는 줄. focusProgress 만큼 빛줄기가 뻗어 나간다.
+  final LineResult? focusLine;
+  final double focusProgress;
+
   final int? lastPlaced;
   final List<int> lastRival;
   final int? lastBombed;
   final ValueChanged<int>? onTap;
   final bool enabled;
 
+  /// 줄이 생길 때 터지는 연출.
+  final bool bursts;
+
+  /// high 이상 줄 끝에 점수 배지.
+  final bool badges;
+
+  @override
+  State<BoardView> createState() => _BoardViewState();
+}
+
+class _Burst {
+  _Burst(this.line, this.ctrl);
+  final LineResult line;
+  final AnimationController ctrl;
+}
+
+class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
+  late final AnimationController _loop;
+  final List<_Burst> _bursts = [];
+  Map<String, int> _prev = {};
+
+  @override
+  void initState() {
+    super.initState();
+    _loop = AnimationController(
+        vsync: this, duration: const Duration(milliseconds: 2400));
+    _prev = {for (final l in widget.lines) _keyOf(l): l.total};
+    _syncLoop();
+  }
+
+  bool get _needsLoop =>
+      widget.focusLine != null ||
+      widget.lines.any((l) => l.line.mine && heatFor(l.total) != Heat.low);
+
+  void _syncLoop() {
+    if (_needsLoop && !_loop.isAnimating) {
+      _loop.repeat();
+    } else if (!_needsLoop && _loop.isAnimating) {
+      _loop.stop();
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant BoardView old) {
+    super.didUpdateWidget(old);
+    final now = {for (final l in widget.lines) _keyOf(l): l.total};
+    if (widget.bursts) {
+      for (final l in widget.lines) {
+        final k = _keyOf(l);
+        final before = _prev[k];
+        if (before == null || l.total > before) _spawn(l);
+      }
+    }
+    _prev = now;
+    _syncLoop();
+  }
+
+  void _spawn(LineResult l) {
+    final h = heatFor(l.total);
+    final ms = !l.line.mine
+        ? 700
+        : switch (h) {
+            Heat.low => 750,
+            Heat.mid => 900,
+            Heat.high => 1100,
+            Heat.epic => 1400,
+          };
+    final ctrl =
+        AnimationController(vsync: this, duration: Duration(milliseconds: ms));
+    final b = _Burst(l, ctrl);
+    _bursts.add(b);
+    ctrl.forward().whenComplete(() {
+      if (!mounted) return;
+      setState(() => _bursts.remove(b));
+      ctrl.dispose();
+    });
+  }
+
+  @override
+  void dispose() {
+    _loop.dispose();
+    for (final b in _bursts) {
+      b.ctrl.dispose();
+    }
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
+    final board = widget.board;
     const pad = 10.0;
-    final gap = board.width >= 7 ? 4.0 : 6.0;
-    final cell = (width - pad * 2 - gap * (board.width - 1)) / board.width;
-    return Container(
-      width: width,
-      padding: const EdgeInsets.all(pad),
-      decoration: BoxDecoration(
-          color: C.surface, borderRadius: BorderRadius.circular(16)),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (var y = 0; y < board.height; y++) ...[
-            if (y > 0) SizedBox(height: gap),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                for (var x = 0; x < board.width; x++) ...[
-                  if (x > 0) SizedBox(width: gap),
-                  _cell(board.index(x, y), cell),
-                ],
+    final gap = board.width >= 8 ? 3.0 : (board.width >= 7 ? 4.0 : 6.0);
+    final cell =
+        (widget.width - pad * 2 - gap * (board.width - 1)) / board.width;
+    final geo = _Geo(pad, gap, cell);
+    final radius = board.width >= 8 ? 6.0 : 8.0;
+
+    // 칸마다 가장 높은 줄 단계.
+    final heatOf = <int, Heat>{};
+    final rivalCells = <int>{};
+    for (final l in widget.lines) {
+      if (!l.line.mine) {
+        rivalCells.addAll(l.line.cells);
+        continue;
+      }
+      final h = heatFor(l.total);
+      for (final i in l.line.cells) {
+        final cur = heatOf[i];
+        if (cur == null || h.index > cur.index) heatOf[i] = h;
+      }
+    }
+    final focusCells = widget.focusLine?.line.cells.toSet() ?? const <int>{};
+
+    Widget grid(Widget Function(int i) cellBuilder) => Padding(
+          padding: const EdgeInsets.all(pad),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (var y = 0; y < board.height; y++) ...[
+                if (y > 0) SizedBox(height: gap),
+                Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (var x = 0; x < board.width; x++) ...[
+                      if (x > 0) SizedBox(width: gap),
+                      cellBuilder(board.index(x, y)),
+                    ],
+                  ],
+                ),
               ],
-            ),
-          ],
-        ],
+            ],
+          ),
+        );
+
+    // 돌 층은 매 프레임 다시 그릴 필요가 없다.
+    final stones = IgnorePointer(
+      child: RepaintBoundary(
+        child: grid((i) => _stone(i, cell, focusCells.contains(i))),
       ),
+    );
+
+    return AnimatedBuilder(
+      animation: Listenable.merge([_loop, ..._bursts.map((b) => b.ctrl)]),
+      child: stones,
+      builder: (context, stonesLayer) {
+        final t = _loop.value;
+        return Container(
+          width: widget.width,
+          decoration: BoxDecoration(
+              color: C.surface, borderRadius: BorderRadius.circular(16)),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              // 1) 칸 배경 + 탭
+              grid((i) => _bg(i, cell, radius, heatOf[i],
+                  rivalCells.contains(i), focusCells.contains(i), t)),
+              // 2) 빛줄기
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _BeamPainter(
+                      board: board,
+                      geo: geo,
+                      lines: widget.lines,
+                      focus: widget.focusLine,
+                      focusProgress: widget.focusProgress,
+                      t: t,
+                    ),
+                  ),
+                ),
+              ),
+              // 3) 돌
+              stonesLayer!,
+              // 4) 반짝이 · 배지 · 터지는 연출
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: CustomPaint(
+                    painter: _FxPainter(
+                      board: board,
+                      geo: geo,
+                      lines: widget.lines,
+                      bursts: [for (final b in _bursts) (b.line, b.ctrl.value)],
+                      badges: widget.badges,
+                      t: t,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 
-  Widget _cell(int i, double size) {
+  Widget _bg(int i, double size, double radius, Heat? heat, bool rival,
+      bool focus, double t) {
+    final board = widget.board;
     final c = board.cells[i];
     if (c == Cell.hole) return SizedBox.square(dimension: size);
     if (c == Cell.lock) {
@@ -73,63 +277,450 @@ class BoardView extends StatelessWidget {
         height: size,
         decoration: BoxDecoration(
             color: const Color(0xFFD1D5DB),
-            borderRadius: BorderRadius.circular(8)),
-        child: Icon(Icons.lock_rounded,
-            size: size * 0.42, color: Colors.white),
+            borderRadius: BorderRadius.circular(radius)),
+        child: Icon(Icons.lock_rounded, size: size * 0.42, color: Colors.white),
       );
     }
 
     Color bg = C.cell;
-    if (focus.contains(i)) {
-      bg = c == Cell.rival ? C.rivalSoft : C.line;
-    } else if (mineLine.contains(i)) {
-      bg = C.line;
-    } else if (rivalLine.contains(i)) {
+    if (heat != null) {
+      bg = switch (heat) {
+        Heat.low => const Color(0xFFFEF3C7),
+        Heat.mid => const Color(0xFFFDE68A),
+        Heat.high => Color.lerp(const Color(0xFFFCD34D),
+            const Color(0xFFFFF7D6), (sin(t * pi * 2) + 1) / 2 * 0.5)!,
+        Heat.epic => rainbow(t + i * 0.03, s: 0.28),
+      };
+    } else if (rival) {
       bg = C.rivalSoft;
     }
+    if (focus && heat == null && c == Cell.mine) bg = C.line;
 
+    final canTap = widget.enabled && c == Cell.empty && widget.onTap != null;
+    return GestureDetector(
+      onTap: canTap ? () => widget.onTap!(i) : null,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: bg,
+          borderRadius: BorderRadius.circular(radius),
+          border: i == widget.lastBombed
+              ? Border.all(color: C.rival, width: 2)
+              : null,
+        ),
+      ),
+    );
+  }
+
+  Widget _stone(int i, double size, bool focus) {
+    final c = widget.board.cells[i];
     Widget? stone;
     if (c == Cell.mine) {
       stone = StoneView(
-          kind: board.kinds[i] ?? StoneKind.basic, size: size * 0.78, cut: bg);
+          kind: widget.board.kinds[i] ?? StoneKind.basic,
+          size: size * 0.78,
+          cut: C.cell);
     } else if (c == Cell.rival) {
       stone = StoneView(kind: StoneKind.basic, size: size * 0.78, rival: true);
     }
+    if (stone == null) return SizedBox.square(dimension: size);
 
-    final isNew = i == lastPlaced || lastRival.contains(i);
-    if (stone != null && isNew) {
+    final isNew = i == widget.lastPlaced || widget.lastRival.contains(i);
+    if (isNew) {
       stone = TweenAnimationBuilder<double>(
         key: ValueKey('pop-$i-${c.name}'),
         tween: Tween(begin: 0.3, end: 1),
         duration: const Duration(milliseconds: 320),
         curve: Curves.easeOutBack,
-        builder: (_, t, child) => Transform.scale(scale: t, child: child),
+        builder: (_, v, child) => Transform.scale(scale: v, child: child),
         child: stone,
       );
     }
-
-    final focusScale = focus.contains(i) ? 1.08 : 1.0;
-    final canTap = enabled && c == Cell.empty && onTap != null;
-    return GestureDetector(
-      onTap: canTap ? () => onTap!(i) : null,
-      child: AnimatedScale(
-        scale: focusScale,
-        duration: const Duration(milliseconds: 160),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 220),
-          width: size,
-          height: size,
-          decoration: BoxDecoration(
-            color: bg,
-            borderRadius: BorderRadius.circular(8),
-            border: i == lastBombed
-                ? Border.all(color: C.rival, width: 2)
-                : null,
-          ),
-          alignment: Alignment.center,
+    return SizedBox.square(
+      dimension: size,
+      child: Center(
+        child: AnimatedScale(
+          scale: focus ? 1.12 : 1.0,
+          duration: const Duration(milliseconds: 160),
+          curve: Curves.easeOutBack,
           child: stone,
         ),
       ),
     );
   }
+}
+
+/// 칸 좌표 → 화면 좌표.
+class _Geo {
+  const _Geo(this.pad, this.gap, this.cell);
+  final double pad;
+  final double gap;
+  final double cell;
+
+  Offset center(Board b, int i) => Offset(
+        pad + b.xOf(i) * (cell + gap) + cell / 2,
+        pad + b.yOf(i) * (cell + gap) + cell / 2,
+      );
+}
+
+(Offset, Offset) _ends(Board b, _Geo g, LineResult l) =>
+    (g.center(b, l.line.cells.first), g.center(b, l.line.cells.last));
+
+/// 돌 밑에 깔리는 빛줄기.
+class _BeamPainter extends CustomPainter {
+  _BeamPainter({
+    required this.board,
+    required this.geo,
+    required this.lines,
+    required this.focus,
+    required this.focusProgress,
+    required this.t,
+  });
+
+  final Board board;
+  final _Geo geo;
+  final List<LineResult> lines;
+  final LineResult? focus;
+  final double focusProgress;
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    // 낮은 단계부터 그려서 화려한 줄이 위로 오게.
+    final sorted = [...lines]..sort((a, b) =>
+        (a.line.mine ? a.total : -1).compareTo(b.line.mine ? b.total : -1));
+    for (final l in sorted) {
+      final isFocus = focus != null && _keyOf(l) == _keyOf(focus!);
+      _beam(canvas, l, isFocus ? focusProgress : 1, isFocus);
+    }
+    if (focus != null && !lines.any((l) => _keyOf(l) == _keyOf(focus!))) {
+      _beam(canvas, focus!, focusProgress, true);
+    }
+  }
+
+  void _beam(Canvas canvas, LineResult l, double progress, bool isFocus) {
+    if (progress <= 0) return;
+    var (a, b) = _ends(board, geo, l);
+    b = Offset.lerp(a, b, progress.clamp(0.0, 1.0))!;
+    final s = geo.cell;
+    final cap = StrokeCap.round;
+
+    if (!l.line.mine) {
+      canvas.drawLine(
+          a,
+          b,
+          Paint()
+            ..color = C.rival.withValues(alpha: isFocus ? 0.75 : 0.4)
+            ..strokeWidth = s * (isFocus ? 0.42 : 0.3)
+            ..strokeCap = cap);
+      return;
+    }
+
+    final h = heatFor(l.total);
+    final pulse = (sin(t * pi * 2) + 1) / 2; // 0..1
+    final boost = isFocus ? 1.25 : 1.0;
+
+    switch (h) {
+      case Heat.low:
+        canvas.drawLine(
+            a,
+            b,
+            Paint()
+              ..color = const Color(0xFFFCD34D).withValues(alpha: 0.7)
+              ..strokeWidth = s * 0.3 * boost
+              ..strokeCap = cap);
+      case Heat.mid:
+        canvas.drawLine(
+            a,
+            b,
+            Paint()
+              ..color = C.gold.withValues(alpha: 0.35 + 0.35 * pulse)
+              ..strokeWidth = s * 0.62 * boost
+              ..strokeCap = cap
+              ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.14));
+        canvas.drawLine(
+            a,
+            b,
+            Paint()
+              ..color = const Color(0xFFF59E0B)
+              ..strokeWidth = s * 0.3 * boost
+              ..strokeCap = cap);
+      case Heat.high:
+        canvas.drawLine(
+            a,
+            b,
+            Paint()
+              ..color =
+                  const Color(0xFFF59E0B).withValues(alpha: 0.45 + 0.35 * pulse)
+              ..strokeWidth = s * 0.85 * boost
+              ..strokeCap = cap
+              ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.22));
+        // 금빛 띠 위로 흰 하이라이트가 흘러간다.
+        final dir = b - a;
+        final len = max(dir.distance, 1.0);
+        final u = dir / len;
+        final shift = ((t * 2) % 1) * (len + s * 2) - s;
+        final hl = a + u * shift;
+        canvas.drawLine(
+            a,
+            b,
+            Paint()
+              ..shader = ui.Gradient.linear(
+                hl - u * s * 1.2,
+                hl + u * s * 1.2,
+                const [Color(0xFFF59E0B), Color(0xFFFFFBEB), Color(0xFFF59E0B)],
+                const [0, 0.5, 1],
+                TileMode.clamp,
+              )
+              ..strokeWidth = s * 0.36 * boost
+              ..strokeCap = cap);
+      case Heat.epic:
+        canvas.drawLine(
+            a,
+            b,
+            Paint()
+              ..color =
+                  rainbow(t * 2, s: 0.8).withValues(alpha: 0.55 + 0.3 * pulse)
+              ..strokeWidth = s * 1.05 * boost
+              ..strokeCap = cap
+              ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.3));
+        final colors = [for (var k = 0; k < 7; k++) rainbow(t * 1.5 + k / 6)];
+        canvas.drawLine(
+            a,
+            b,
+            Paint()
+              ..shader = ui.Gradient.linear(
+                  a,
+                  b == a ? a + const Offset(1, 0) : b,
+                  colors,
+                  [for (var k = 0; k < 7; k++) k / 6],
+                  TileMode.mirror)
+              ..strokeWidth = s * 0.42 * boost
+              ..strokeCap = cap);
+        canvas.drawLine(
+            a,
+            b,
+            Paint()
+              ..color = Colors.white.withValues(alpha: 0.55)
+              ..strokeWidth = s * 0.1
+              ..strokeCap = cap);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _BeamPainter old) => true;
+}
+
+/// 돌 위에 올라가는 반짝이 · 점수 배지 · 터지는 연출.
+class _FxPainter extends CustomPainter {
+  _FxPainter({
+    required this.board,
+    required this.geo,
+    required this.lines,
+    required this.bursts,
+    required this.badges,
+    required this.t,
+  });
+
+  final Board board;
+  final _Geo geo;
+  final List<LineResult> lines;
+  final List<(LineResult, double)> bursts;
+  final bool badges;
+  final double t;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = geo.cell;
+    for (final l in lines) {
+      if (!l.line.mine) continue;
+      final h = heatFor(l.total);
+      if (h == Heat.high || h == Heat.epic) {
+        _sparkles(canvas, l, h);
+        if (badges) _badge(canvas, l, h);
+      }
+    }
+    for (final (l, p) in bursts) {
+      _burst(canvas, l, p, s);
+    }
+  }
+
+  void _sparkles(Canvas canvas, LineResult l, Heat h) {
+    final (a, b) = _ends(board, geo, l);
+    final s = geo.cell;
+    final n = h == Heat.epic ? 9 : 5;
+    final rng = Random(l.line.cells.first * 31 + l.line.cells.last);
+    for (var k = 0; k < n; k++) {
+      final phase = rng.nextDouble();
+      final along = rng.nextDouble();
+      final side = (rng.nextDouble() - 0.5) * s * 0.9;
+      final local = ((t * (h == Heat.epic ? 3 : 2) + phase) % 1);
+      final tw = sin(local * pi); // 0→1→0
+      if (tw <= 0.05) continue;
+      final dir = b - a;
+      final normal = dir.distance == 0
+          ? const Offset(0, 1)
+          : Offset(-dir.dy, dir.dx) / dir.distance;
+      final p = Offset.lerp(a, b, along)! + normal * side;
+      final color = h == Heat.epic ? rainbow(phase + t) : Colors.white;
+      _star(canvas, p, s * (0.12 + 0.14 * tw), color.withValues(alpha: tw));
+    }
+  }
+
+  void _star(Canvas canvas, Offset c, double r, Color color) {
+    final path = Path()
+      ..moveTo(c.dx, c.dy - r)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx + r, c.dy)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + r)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx - r, c.dy)
+      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - r)
+      ..close();
+    canvas.drawPath(path, Paint()..color = color);
+  }
+
+  void _badge(Canvas canvas, LineResult l, Heat h) {
+    final (a, b) = _ends(board, geo, l);
+    final s = geo.cell;
+    // 오른쪽·위쪽에 있는 끝에 붙인다.
+    final end = (b.dx + -b.dy) >= (a.dx + -a.dy) ? b : a;
+    final pos = end + Offset(s * 0.38, -s * 0.38);
+    final tp = TextPainter(
+      text: TextSpan(
+        text: '${l.total}',
+        style: TextStyle(
+          fontFamily: 'Pretendard',
+          fontWeight: FontWeight.w800,
+          fontSize: max(10.0, s * 0.3),
+          color: h == Heat.epic ? Colors.white : const Color(0xFF78350F),
+          fontFeatures: tabular,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    final w = tp.width + 10, ht = tp.height + 4;
+    final scale = 1 + 0.06 * sin(t * pi * 4);
+    canvas.save();
+    canvas.translate(pos.dx, pos.dy);
+    canvas.scale(scale);
+    final rect = RRect.fromRectAndRadius(
+        Rect.fromCenter(center: Offset.zero, width: w, height: ht),
+        Radius.circular(ht / 2));
+    final fill = Paint();
+    if (h == Heat.epic) {
+      fill.shader = ui.Gradient.linear(
+          Offset(-w / 2, 0),
+          Offset(w / 2, 0),
+          [rainbow(t), rainbow(t + 0.33), rainbow(t + 0.66)],
+          const [0, 0.5, 1]);
+    } else {
+      fill.color = C.gold;
+    }
+    canvas.drawRRect(rect.shift(const Offset(0, 1.5)),
+        Paint()..color = Colors.black.withValues(alpha: 0.12));
+    canvas.drawRRect(rect, fill);
+    canvas.drawRRect(
+        rect,
+        Paint()
+          ..color = Colors.white
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 1.5);
+    tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+    canvas.restore();
+  }
+
+  void _burst(Canvas canvas, LineResult l, double p, double s) {
+    final (a, b) = _ends(board, geo, l);
+    final c = Offset.lerp(a, b, 0.5)!;
+    final mine = l.line.mine;
+    final h = heatFor(l.total);
+    final power = !mine ? 0.7 : 1.0 + h.index * 0.45;
+    final base = !mine
+        ? C.rival
+        : switch (h) {
+            Heat.low => const Color(0xFFF59E0B),
+            Heat.mid => const Color(0xFFF59E0B),
+            Heat.high => C.gold,
+            Heat.epic => rainbow(p * 2),
+          };
+    final ease = Curves.easeOutCubic.transform(p);
+    final fade = (1 - p).clamp(0.0, 1.0);
+
+    // 줄 전체가 번쩍
+    if (p < 0.35) {
+      final f = 1 - p / 0.35;
+      canvas.drawLine(
+          a,
+          b,
+          Paint()
+            ..color = Colors.white.withValues(alpha: 0.8 * f)
+            ..strokeWidth = s * 0.5
+            ..strokeCap = StrokeCap.round
+            ..maskFilter = MaskFilter.blur(BlurStyle.normal, s * 0.15));
+    }
+
+    // 링
+    canvas.drawCircle(
+        c,
+        s * (0.4 + 1.6 * power * ease),
+        Paint()
+          ..color = base.withValues(alpha: 0.8 * fade)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = s * 0.12 * fade + 1);
+
+    // 파티클
+    final n = !mine ? 6 : 8 + h.index * 6;
+    final rng = Random(l.line.cells.first * 7 + l.total);
+    for (var k = 0; k < n; k++) {
+      final ang = rng.nextDouble() * pi * 2;
+      final dist = s * (0.8 + rng.nextDouble() * 1.6) * power * ease;
+      final pos =
+          c + Offset(cos(ang), sin(ang)) * dist + Offset(0, s * 0.6 * p * p);
+      final col = h == Heat.epic && mine ? rainbow(k / n + p) : base;
+      final r = s * (0.06 + rng.nextDouble() * 0.08) * (1 - p * 0.5);
+      if (k.isEven) {
+        canvas.drawCircle(pos, r, Paint()..color = col.withValues(alpha: fade));
+      } else {
+        _star(canvas, pos, r * 1.8, col.withValues(alpha: fade));
+      }
+    }
+
+    // 떠오르는 점수
+    final rise = s * (0.3 + 1.1 * ease);
+    final pop = p < 0.2 ? Curves.easeOutBack.transform(p / 0.2) : 1.0;
+    final tp = TextPainter(
+      text: TextSpan(
+        text: mine ? '+${l.total}' : '−${l.total}',
+        style: TextStyle(
+          fontFamily: 'Pretendard',
+          fontWeight: FontWeight.w800,
+          fontSize: max(14.0, s * (0.42 + h.index * 0.1)) * (mine ? 1.0 : 0.85),
+          color: (mine
+                  ? (h == Heat.epic
+                      ? rainbow(p * 2, v: 0.85)
+                      : const Color(0xFFB45309))
+                  : C.rivalInk)
+              .withValues(alpha: fade),
+          shadows: [
+            Shadow(
+                color: Colors.white.withValues(alpha: fade),
+                blurRadius: 0,
+                offset: const Offset(0, 0)),
+            Shadow(color: Colors.white.withValues(alpha: fade), blurRadius: 6),
+          ],
+          fontFeatures: tabular,
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+    )..layout();
+    canvas.save();
+    canvas.translate(c.dx, c.dy - rise);
+    canvas.scale(pop);
+    tp.paint(canvas, Offset(-tp.width / 2, -tp.height / 2));
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _FxPainter old) => true;
 }

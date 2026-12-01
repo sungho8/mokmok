@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../core/relics.dart';
 import '../../core/run.dart';
 import '../../game_controller.dart';
 import '../theme.dart';
@@ -22,35 +21,32 @@ class IntroScreen extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Row(children: [
-            for (var i = 0; i < stageDefs.length; i++) ...[
-              if (i > 0) const SizedBox(width: 4),
-              Expanded(
-                child: Container(
-                  height: 6,
-                  decoration: BoxDecoration(
-                    color: i <= run.stageIndex ? C.primary : C.border,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                ),
+            Material(
+              color: C.surface,
+              borderRadius: BorderRadius.circular(12),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(12),
+                onTap: c.goHome,
+                child: const SizedBox.square(
+                    dimension: 40,
+                    child: Icon(Icons.arrow_back_rounded, size: 20)),
               ),
-            ],
+            ),
           ]),
-          const SizedBox(height: 24),
-          Text('${def.number} / ${stageDefs.length} · ${rankLabel(run.rank)}',
-              style: ts(14, c: C.primaryInk)),
+          const SizedBox(height: 16),
+          Text(rankLabel(run.rank), style: ts(14, c: C.primaryInk)),
           const SizedBox(height: 6),
           Text('스테이지 ${def.number}\n${def.shapeLabel}',
               style: ts(32, w: FontWeight.w800, h: 1.15)),
           const SizedBox(height: 20),
-          Center(child: BoardView(board: def.build(), width: 200, enabled: false)),
+          Center(
+              child: BoardView(board: def.build(), width: 200, enabled: false)),
           const SizedBox(height: 16),
           _row('목표 점수', '$target', big: true),
           _row('판', def.boardLabel),
           _row('라이벌', '한 턴에 ${def.rivalPerTurn}개 · ${def.strengthLabel}'),
           _row('장애물', def.obstacle),
-          if (run.relics.isNotEmpty)
-            _row('보유 유물',
-                run.relics.map((r) => relicDefs[r]!.name).join(', ')),
+          _row('유물', '5·15·25수 일반 · 10·20·30수 희귀'),
           const Spacer(),
           BigButton(label: '시작', onTap: c.beginStage),
         ],

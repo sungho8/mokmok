@@ -2,13 +2,16 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../core/stones.dart';
 
-/// 런 사이에 남는 기록 (급수, 최고 기록, 해금).
+/// 판 사이에 남는 기록 (급수, 최고 기록, 해금).
 class Progress {
   Progress._(this._prefs);
   final SharedPreferences? _prefs;
 
   int rank = 18;
   int bestStage = 0;
+
+  /// 깬 스테이지 중 가장 높은 번호 (0 = 아직 없음). 다음 스테이지가 열린다.
+  int maxCleared = 0;
   int bestScore = 0;
   int runsFinished = 0;
   int runsCleared = 0;
@@ -23,6 +26,7 @@ class Progress {
     final p = Progress._(prefs);
     p.rank = prefs?.getInt('rank') ?? 18;
     p.bestStage = prefs?.getInt('bestStage') ?? 0;
+    p.maxCleared = prefs?.getInt('maxCleared') ?? 0;
     p.bestScore = prefs?.getInt('bestScore') ?? 0;
     p.runsFinished = prefs?.getInt('runsFinished') ?? 0;
     p.runsCleared = prefs?.getInt('runsCleared') ?? 0;
@@ -45,6 +49,7 @@ class Progress {
     if (p == null) return;
     await p.setInt('rank', rank);
     await p.setInt('bestStage', bestStage);
+    await p.setInt('maxCleared', maxCleared);
     await p.setInt('bestScore', bestScore);
     await p.setInt('runsFinished', runsFinished);
     await p.setInt('runsCleared', runsCleared);

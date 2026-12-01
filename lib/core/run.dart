@@ -36,16 +36,18 @@ class StageDef {
       };
 }
 
-/// 프로토타입 런 = 3스테이지. 목표 점수는 시뮬레이션(봇 플레이 150판) 결과로 잡음.
+/// 스테이지 = 독립된 한 판 (36 / 45 / 48칸, 한 판 약 17 / 22 / 24턴).
+/// 스테이지를 깨면 다음 스테이지가 열린다. 유물은 판 안에서 5수마다 고른다.
+/// 목표 점수는 tool/simulate.dart (유물 무작위 선택 봇)로 잡음.
 final List<StageDef> stageDefs = [
   StageDef(
     number: 1,
-    shapeLabel: '작은 판',
-    boardLabel: '5×5 · 25칸',
-    build: () => Board.square(5),
+    shapeLabel: '기본 판',
+    boardLabel: '6×6 · 36칸',
+    build: () => Board.square(6),
     rivalPerTurn: 1,
     strength: RivalStrength.weak,
-    baseTarget: 30,
+    baseTarget: 100,
     obstacle: '없음',
   ),
   StageDef(
@@ -55,17 +57,17 @@ final List<StageDef> stageDefs = [
     build: () => Board.square(7, locks: const [(1, 1), (5, 1), (1, 5), (5, 5)]),
     rivalPerTurn: 1,
     strength: RivalStrength.weak,
-    baseTarget: 75,
+    baseTarget: 230,
     obstacle: '잠긴 칸 4개',
   ),
   StageDef(
     number: 3,
     shapeLabel: '십자 판',
-    boardLabel: '7×7 · 모서리 없음 · 33칸',
-    build: Board.cross7,
+    boardLabel: '8×8 · 모서리 없음 · 48칸',
+    build: () => Board.cross(8, 2),
     rivalPerTurn: 1,
     strength: RivalStrength.normal,
-    baseTarget: 85,
+    baseTarget: 460,
     obstacle: '없음',
   ),
 ];
@@ -123,21 +125,31 @@ class StageState {
   bool get inMultiPlacement => pending > 0;
 }
 
+/// 한 판(스테이지 하나)의 진행. 유물은 이 판 안에서만 유지된다.
 class RunState {
-  RunState({required this.rank, required this.pool, int? seed})
+  RunState(
+      {required this.rank, required this.pool, this.stageIndex = 0, int? seed})
       : rng = Random(seed);
 
   final int rank;
   final List<StoneKind> pool;
   final Random rng;
   final Set<Relic> relics = {};
-  int stageIndex = 0;
+  int stageIndex;
 
   StageDef get stageDef => stageDefs[stageIndex];
   bool get isLastStage => stageIndex == stageDefs.length - 1;
 
+  /// 상점 등급 확률. 고급 상점이면 1등급 30%p를 2·3등급으로 나눈다.
+  List<int> get odds {
+    final o = tierOdds[stageDef.number]!;
+    if (!relics.contains(Relic.luxury)) return o;
+    final shift = min(30, o[0]);
+    return [o[0] - shift, o[1] + shift ~/ 2, o[2] + shift - shift ~/ 2];
+  }
+
   StoneKind drawStone() {
-    final odds = tierOdds[stageDef.number]!;
+    final odds = this.odds;
     final r = rng.nextInt(100);
     final tier = r < odds[0] ? 1 : (r < odds[0] + odds[1] ? 2 : 3);
     var cands = pool.where((k) => stoneDefs[k]!.tier == tier).toList();
@@ -147,7 +159,8 @@ class RunState {
     return cands[rng.nextInt(cands.length)];
   }
 
-  List<StoneKind> drawShop() => [for (var i = 0; i < shopSize; i++) drawStone()];
+  List<StoneKind> drawShop() =>
+      [for (var i = 0; i < shopSize; i++) drawStone()];
 
   StageState startStage() => StageState(
         def: stageDef,
@@ -156,10 +169,53 @@ class RunState {
         shop: drawShop(),
       );
 
-  List<Relic> relicChoices() {
+  /// 고를 유물 3개. 해당 등급에서 먼저 뽑고, 모자라면 다른 등급으로 채운다.
+  List<Relic> offerRelics(RelicGrade grade) {
     final left = Relic.values.where((r) => !relics.contains(r)).toList()
       ..shuffle(rng);
-    return left.take(3).toList();
+    final same = left.where((r) => relicDefs[r]!.grade == grade);
+    final other = left.where((r) => relicDefs[r]!.grade != grade);
+    return [...same, ...other].take(3).toList();
+  }
+
+  /// 유물 획득. 즉시 발동 유물은 여기서 효과를 낸다.
+  /// 기습으로 지운 칸을 돌려준다.
+  List<int> takeRelic(StageState s, Relic r) {
+    relics.add(r);
+    switch (r) {
+      case Relic.supply:
+        s.rerollsLeft += 3;
+      case Relic.ambush:
+        final removed = <int>[];
+        for (var k = 0; k < 2; k++) {
+          final t = _longestRivalStone(s.board);
+          if (t == null) break;
+          s.board.cells[t] = Cell.empty;
+          removed.add(t);
+        }
+        return removed;
+      default:
+        break;
+    }
+    return const [];
+  }
+
+  /// 가장 긴 라이벌 줄에 걸친 돌 (줄이 없으면 아무 라이벌 돌).
+  int? _longestRivalStone(Board b) {
+    int? best;
+    var bestLen = 0;
+    for (final l in Scorer.findLines(b, Cell.rival)) {
+      if (l.length > bestLen) {
+        bestLen = l.length;
+        best = l.cells[l.length ~/ 2];
+      }
+    }
+    if (best != null) return best;
+    final any = [
+      for (var i = 0; i < b.cells.length; i++)
+        if (b.cells[i] == Cell.rival) i
+    ];
+    return any.isEmpty ? null : any[rng.nextInt(any.length)];
   }
 
   void select(StageState s, int slot) {

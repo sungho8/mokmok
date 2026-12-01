@@ -36,8 +36,8 @@ class StoneDef {
 }
 
 const Map<StoneKind, StoneDef> stoneDefs = {
-  StoneKind.basic: StoneDef(
-      kind: StoneKind.basic, name: '기본돌', tier: 1, effect: '효과 없음'),
+  StoneKind.basic:
+      StoneDef(kind: StoneKind.basic, name: '기본돌', tier: 1, effect: '효과 없음'),
   StoneKind.twin: StoneDef(
       kind: StoneKind.twin,
       name: '쌍돌',

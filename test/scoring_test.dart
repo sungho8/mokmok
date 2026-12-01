@@ -115,4 +115,92 @@ void main() {
     expect(s.shop[1], StoneKind.four);
     expect(s.shop[2], StoneKind.three);
   });
+
+  group('새 유물', () {
+    test('사선의 달인: 대각선 줄 +4', () {
+      final b = _board(['M..', '.M.', '..M']);
+      expect(Scorer.score(b, {Relic.diagonal}).total, 3 + 4);
+    });
+
+    test('중앙 장악: 한가운데 칸을 지나는 줄 ×2', () {
+      // 6×6의 한가운데는 (2..3, 2..3)
+      final b = _board(
+          ['MMM...', '......', '..MMM.', '......', '......', '......']);
+      expect(Scorer.score(b, {Relic.center}).total, 3 + 3 * 2);
+    });
+
+    test('끝없는 줄: 6목 = 18', () {
+      final b = _board(['MMMMMM']);
+      expect(Scorer.score(b, {Relic.endless}).total, 18);
+    });
+
+    test('물량 공세: 내 줄 1개당 +2', () {
+      final b = _board(['MMM', '...', 'MMM']);
+      final r = Scorer.score(b, {Relic.volume});
+      expect(r.total, 3 + 3 + 4);
+      expect(r.bonuses.single.value, 4);
+    });
+
+    test('철벽: 라이벌 3목은 감점 없음, 4목은 그대로', () {
+      final b = _board(['RRR..', 'RRRR.', 'MMMM.']);
+      expect(Scorer.score(b, {}).total, 4 - 3 - 4);
+      expect(Scorer.score(b, {Relic.wall}).total, 4 - 4);
+    });
+
+    test('보급: 리롤 3회 추가', () {
+      final run = RunState(rank: 18, pool: starterPool, seed: 3);
+      final s = run.startStage();
+      run.takeRelic(s, Relic.supply);
+      expect(s.rerollsLeft, rerollsPerStage + 3);
+    });
+
+    test('기습: 가장 긴 라이벌 줄부터 2개 제거', () {
+      final run = RunState(rank: 18, pool: starterPool, seed: 4);
+      final s = run.startStage();
+      for (var x = 0; x < 4; x++) {
+        s.board.cells[s.board.index(x, 0)] = Cell.rival;
+      }
+      s.board.cells[s.board.index(0, 5)] = Cell.rival;
+      final removed = run.takeRelic(s, Relic.ambush);
+      expect(removed.length, 2);
+      expect(s.board.yOf(removed.first), 0);
+      expect(s.board.cells.where((c) => c == Cell.rival).length, 3);
+    });
+
+    test('고급 상점: 1등급 확률을 2·3등급으로 옮긴다', () {
+      final run = RunState(rank: 18, pool: starterPool, seed: 5);
+      expect(run.odds, [80, 20, 0]);
+      run.relics.add(Relic.luxury);
+      expect(run.odds, [50, 35, 15]);
+    });
+  });
+
+  group('유물 타이밍', () {
+    test('5·15·25수 일반, 10·20·30수 희귀', () {
+      expect(relicGradeAfterTurn(4), isNull);
+      expect(relicGradeAfterTurn(5), RelicGrade.common);
+      expect(relicGradeAfterTurn(10), RelicGrade.rare);
+      expect(relicGradeAfterTurn(15), RelicGrade.common);
+      expect(relicGradeAfterTurn(20), RelicGrade.rare);
+      expect(relicGradeAfterTurn(25), RelicGrade.common);
+      expect(relicGradeAfterTurn(30), RelicGrade.rare);
+    });
+
+    test('다음 유물까지 남은 수', () {
+      expect(turnsUntilRelic(1), 5);
+      expect(turnsUntilRelic(5), 1);
+      expect(turnsUntilRelic(6), 5);
+    });
+
+    test('후보는 해당 등급에서, 가진 유물은 빼고 3개', () {
+      final run = RunState(rank: 18, pool: starterPool, seed: 6);
+      run.relics.add(Relic.aesthete);
+      final offer = run.offerRelics(RelicGrade.common);
+      expect(offer.length, 3);
+      expect(offer.toSet().length, 3);
+      expect(offer, isNot(contains(Relic.aesthete)));
+      expect(offer.every((r) => relicDefs[r]!.grade == RelicGrade.common),
+          isTrue);
+    });
+  });
 }

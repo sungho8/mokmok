@@ -45,20 +45,27 @@ class LineResult {
   }
 }
 
+/// 줄 하나에 속하지 않는 보너스 (교차로, 물량 공세 등).
+class Bonus {
+  const Bonus(this.label, this.formula, this.value);
+  final String label;
+  final String formula;
+  final int value;
+}
+
 class RoundResult {
   RoundResult({
     required this.mine,
     required this.rival,
-    required this.crossBonus,
-    required this.crossCount,
+    this.bonuses = const [],
   });
 
   final List<LineResult> mine;
   final List<LineResult> rival;
-  final int crossBonus;
-  final int crossCount;
+  final List<Bonus> bonuses;
 
-  int get mineTotal => mine.fold(0, (s, l) => s + l.total) + crossBonus;
+  int get bonusTotal => bonuses.fold(0, (s, b) => s + b.value);
+  int get mineTotal => mine.fold(0, (s, l) => s + l.total) + bonusTotal;
   int get rivalTotal => rival.fold(0, (s, l) => s + l.total);
   int get total => mineTotal - rivalTotal;
 
@@ -98,6 +105,10 @@ class Scorer {
     final n = line.length;
     final tags = <String>[];
     var base = baseFor(n);
+    if (relics.contains(Relic.endless) && n >= 6) {
+      base *= 3;
+      tags.add('끝없는 줄');
+    }
     var add = 0;
     var mult = 1;
     var siblings = 0;
@@ -162,6 +173,14 @@ class Scorer {
       add += 3;
       tags.add('가장자리 장인');
     }
+    if (relics.contains(Relic.diagonal) && line.dx != 0 && line.dy != 0) {
+      add += 4;
+      tags.add('사선의 달인');
+    }
+    if (relics.contains(Relic.center) && line.cells.any(b.isCenterCell)) {
+      mult *= 2;
+      tags.add('중앙 장악');
+    }
     return LineResult(line: line, base: base, add: add, mult: mult, tags: tags);
   }
 
@@ -170,12 +189,16 @@ class Scorer {
     final rivalLines = findLines(b, Cell.rival);
     final mine = [for (final l in mineLines) scoreMineLine(b, l, relics)]
       ..sort((a, c) => a.total.compareTo(c.total));
+    final wall = relics.contains(Relic.wall);
     final rival = [
       for (final l in rivalLines)
-        LineResult(line: l, base: baseFor(l.length), add: 0, mult: 1, tags: [])
+        wall && l.length == 3
+            ? LineResult(line: l, base: 0, add: 0, mult: 1, tags: ['철벽'])
+            : LineResult(
+                line: l, base: baseFor(l.length), add: 0, mult: 1, tags: [])
     ];
 
-    var crossCount = 0;
+    final bonuses = <Bonus>[];
     if (relics.contains(Relic.crossroad)) {
       final counts = <int, int>{};
       for (final l in mineLines) {
@@ -183,13 +206,13 @@ class Scorer {
           counts[i] = (counts[i] ?? 0) + 1;
         }
       }
-      crossCount = counts.values.where((v) => v >= 2).length;
+      final n = counts.values.where((v) => v >= 2).length;
+      if (n > 0) bonuses.add(Bonus('교차로 · 교차한 돌 $n개', '$n × 5', n * 5));
     }
-    return RoundResult(
-      mine: mine,
-      rival: rival,
-      crossBonus: crossCount * 5,
-      crossCount: crossCount,
-    );
+    if (relics.contains(Relic.volume) && mineLines.isNotEmpty) {
+      final n = mineLines.length;
+      bonuses.add(Bonus('물량 공세 · 내 줄 $n개', '$n × 2', n * 2));
+    }
+    return RoundResult(mine: mine, rival: rival, bonuses: bonuses);
   }
 }

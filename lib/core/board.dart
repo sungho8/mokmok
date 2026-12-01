@@ -30,18 +30,21 @@ class Board {
     return b;
   }
 
-  /// 7×7에서 네 모서리 2×2를 뺀 십자 판 (33칸).
-  factory Board.cross7() {
-    final b = Board.blank(7, 7);
-    for (var y = 0; y < 7; y++) {
-      for (var x = 0; x < 7; x++) {
-        final edgeX = x < 2 || x > 4;
-        final edgeY = y < 2 || y > 4;
+  /// n×n에서 네 모서리 c×c를 뺀 십자 판.
+  factory Board.cross(int n, int c) {
+    final b = Board.blank(n, n);
+    for (var y = 0; y < n; y++) {
+      for (var x = 0; x < n; x++) {
+        final edgeX = x < c || x > n - 1 - c;
+        final edgeY = y < c || y > n - 1 - c;
         if (edgeX && edgeY) b.cells[b.index(x, y)] = Cell.hole;
       }
     }
     return b;
   }
+
+  /// 7×7에서 네 모서리 2×2를 뺀 십자 판 (33칸).
+  factory Board.cross7() => Board.cross(7, 2);
 
   int index(int x, int y) => y * width + x;
   int xOf(int i) => i % width;
@@ -86,6 +89,12 @@ class Board {
     return n;
   }
 
+  /// 판 한가운데 칸 (짝수 판은 2×2, 홀수 판은 3×3).
+  bool isCenterCell(int i) {
+    final cx = (width - 1) / 2, cy = (height - 1) / 2;
+    return (xOf(i) - cx).abs() <= 1 && (yOf(i) - cy).abs() <= 1;
+  }
+
   /// 판 가장자리(바깥이나 구멍·잠긴 칸과 상하좌우로 맞닿은 칸).
   bool isEdgeCell(int i) {
     final x = xOf(i), y = yOf(i);
@@ -95,6 +104,6 @@ class Board {
         isWall(x, y + 1);
   }
 
-  Board copy() => Board._(width, height, List<Cell>.of(cells),
-      Map<int, StoneKind>.of(kinds));
+  Board copy() => Board._(
+      width, height, List<Cell>.of(cells), Map<int, StoneKind>.of(kinds));
 }

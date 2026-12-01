@@ -114,8 +114,7 @@ class _StonePainter extends CustomPainter {
         StoneShape.pentagon => s * 0.04,
         _ => 0.0,
       };
-      tp.paint(canvas,
-          Offset((s - tp.width) / 2, (s - tp.height) / 2 + dy));
+      tp.paint(canvas, Offset((s - tp.width) / 2, (s - tp.height) / 2 + dy));
     }
 
     if (def.badge != StoneBadge.none) _badge(canvas, s);
@@ -130,7 +129,8 @@ class _StonePainter extends CustomPainter {
     canvas.rotate(pi / 4);
     canvas.drawRRect(
         RRect.fromRectAndRadius(
-            Rect.fromCenter(center: Offset.zero, width: 4.2 * u, height: 3.8 * u),
+            Rect.fromCenter(
+                center: Offset.zero, width: 4.2 * u, height: 3.8 * u),
             Radius.circular(u)),
         k);
     canvas.restore();

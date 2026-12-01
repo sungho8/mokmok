@@ -93,7 +93,8 @@ class Pill extends StatelessWidget {
 
 /// 위로 살짝 튀어오르며 나타나는 효과.
 class PopIn extends StatelessWidget {
-  const PopIn({super.key, required this.child, this.delayMs = 0, this.from = 0.6});
+  const PopIn(
+      {super.key, required this.child, this.delayMs = 0, this.from = 0.6});
   final Widget child;
   final int delayMs;
   final double from;

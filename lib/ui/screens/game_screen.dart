@@ -7,6 +7,7 @@ import '../../core/stones.dart';
 import '../../game_controller.dart';
 import '../theme.dart';
 import '../widgets/board_view.dart';
+import '../widgets/relic_view.dart';
 import '../widgets/stone_view.dart';
 
 class GameScreen extends StatefulWidget {
@@ -30,34 +31,56 @@ class _GameScreenState extends State<GameScreen> {
       final boardW = min(box.maxWidth - 32, box.maxHeight - 400)
           .clamp(220.0, 400.0)
           .toDouble();
-      return Padding(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
-        child: Column(
-          children: [
-            _header(context),
-            const SizedBox(height: 10),
-            _chips(live.total),
-            const SizedBox(height: 12),
-            BoardView(
-              board: s.board,
-              width: boardW,
-              mineLine: live.mineCells,
-              rivalLine: live.rivalCells,
-              lastPlaced: s.lastPlaced,
-              lastRival: s.lastRival,
-              lastBombed: s.lastBombed,
-              enabled: !c.busy,
-              onTap: c.tapCell,
-            ),
-            const Spacer(),
-            _shopHeader(),
-            const SizedBox(height: 8),
-            _slots(),
-            const SizedBox(height: 10),
-            _reroll(context),
-          ],
+      final offer = c.relicOffer;
+      return Stack(children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+          child: Column(
+            children: [
+              _header(context),
+              const SizedBox(height: 10),
+              _chips(live.total),
+              const SizedBox(height: 12),
+              BoardView(
+                board: s.board,
+                width: boardW,
+                lines: [...live.mine, ...live.rival],
+                lastPlaced: s.lastPlaced,
+                lastRival: s.lastRival,
+                lastBombed: s.lastBombed,
+                enabled: !c.busy,
+                onTap: c.tapCell,
+              ),
+              const Spacer(),
+              _shopHeader(),
+              const SizedBox(height: 8),
+              _slots(),
+              const SizedBox(height: 10),
+              _reroll(context),
+            ],
+          ),
         ),
-      );
+        if (c.lastRelic != null)
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 128,
+            child: IgnorePointer(
+              child: _RelicToast(
+                  key: ValueKey(c.relicPickCount), relic: c.lastRelic!),
+            ),
+          ),
+        if (offer != null)
+          Positioned.fill(
+            child: RelicPicker(
+              key: ValueKey('offer${s.turn}'),
+              choices: offer,
+              grade: c.relicOfferGrade!,
+              turn: s.turn - 1,
+              onPick: c.pickRelic,
+            ),
+          ),
+      ]);
     });
   }
 
@@ -73,7 +96,7 @@ class _GameScreenState extends State<GameScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text('스테이지 ${s.def.number}', style: ts(17, w: FontWeight.w800)),
-                Text('${s.def.shapeLabel} · ${s.def.number}/3',
+                Text('${s.turn}수째 · 유물까지 ${turnsUntilRelic(s.turn)}수',
                     style: ts(12, w: FontWeight.w400, c: C.muted)),
               ],
             ),
@@ -85,7 +108,8 @@ class _GameScreenState extends State<GameScreen> {
               borderRadius: BorderRadius.circular(12),
               onTap: () => _relics(context),
               child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 child: Row(children: [
                   const Icon(Icons.star_rounded, size: 20, color: C.gold),
                   const SizedBox(width: 4),
@@ -156,8 +180,7 @@ class _GameScreenState extends State<GameScreen> {
                             color: C.rival, shape: BoxShape.circle)),
                     const SizedBox(width: 4),
                     Text('상대 ${s.def.rivalPerTurn}개씩',
-                        style: ts(11,
-                            c: mine ? C.primaryInk : C.rivalInk)),
+                        style: ts(11, c: mine ? C.primaryInk : C.rivalInk)),
                   ]),
                 ],
               ),
@@ -175,7 +198,8 @@ class _GameScreenState extends State<GameScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text('남은 칸', style: ts(11, w: FontWeight.w400, c: C.muted)),
-                  Text('${c.remainingCells}', style: ts(17, w: FontWeight.w800)),
+                  Text('${c.remainingCells}',
+                      style: ts(17, w: FontWeight.w800)),
                 ],
               ),
             ),
@@ -311,7 +335,8 @@ class _GameScreenState extends State<GameScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const Icon(Icons.refresh_rounded, size: 20, color: C.primaryInk),
+                const Icon(Icons.refresh_rounded,
+                    size: 20, color: C.primaryInk),
                 const SizedBox(width: 8),
                 Text('리롤', style: ts(16, w: FontWeight.w800)),
                 const SizedBox(width: 8),
@@ -328,7 +353,7 @@ class _GameScreenState extends State<GameScreen> {
                   ]),
                 ),
                 const SizedBox(width: 8),
-                Text('이번 스테이지 ${s.rerollsLeft}/3',
+                Text('${s.rerollsLeft}회 남음',
                     style: ts(12, w: FontWeight.w400, c: C.muted)),
               ],
             ),
@@ -343,7 +368,7 @@ class _GameScreenState extends State<GameScreen> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text('일시정지', style: ts(18, w: FontWeight.w800)),
-        content: Text('홈으로 나가면 이번 런은 끝나요.',
+        content: Text('홈으로 나가면 이번 판은 끝나요.',
             style: ts(14, w: FontWeight.w400, c: C.muted)),
         actions: [
           TextButton(
@@ -373,20 +398,66 @@ class _GameScreenState extends State<GameScreen> {
             Text('보유 유물', style: ts(18, w: FontWeight.w800)),
             const SizedBox(height: 12),
             if (relics.isEmpty)
-              Text('스테이지를 깨면 유물을 고를 수 있어요.',
-                  style: ts(14, w: FontWeight.w400, c: C.muted)),
+              Text('5수마다 유물을 골라요. 5·15·25수는 일반, 10·20·30수는 희귀.',
+                  style: ts(14, w: FontWeight.w400, c: C.muted, h: 1.4)),
             for (final r in relics)
               Padding(
-                padding: const EdgeInsets.only(bottom: 8),
+                padding: const EdgeInsets.only(bottom: 10),
                 child: Row(children: [
-                  Text(relicDefs[r]!.name, style: ts(15)),
-                  const SizedBox(width: 8),
+                  RelicIcon(r, size: 36),
+                  const SizedBox(width: 10),
                   Expanded(
-                      child: Text(relicDefs[r]!.effect,
-                          style: ts(13, w: FontWeight.w400, c: C.muted))),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(relicDefs[r]!.name, style: ts(15)),
+                        Text(relicDefs[r]!.effect,
+                            style: ts(13, w: FontWeight.w400, c: C.muted)),
+                      ],
+                    ),
+                  ),
                 ]),
               ),
           ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 유물을 고른 직후 잠깐 떠오르는 알림.
+class _RelicToast extends StatelessWidget {
+  const _RelicToast({super.key, required this.relic});
+  final Relic relic;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = relicDefs[relic]!;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 2200),
+      builder: (_, t, child) {
+        final inT = (t / 0.15).clamp(0.0, 1.0);
+        final outT = ((t - 0.75) / 0.25).clamp(0.0, 1.0);
+        return Opacity(
+          opacity: inT * (1 - outT),
+          child: Transform.scale(
+              scale: 0.8 + 0.2 * Curves.easeOutBack.transform(inT),
+              child: child),
+        );
+      },
+      child: Center(
+        child: Container(
+          padding: const EdgeInsets.fromLTRB(8, 8, 14, 8),
+          decoration: BoxDecoration(
+            color: C.text,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(mainAxisSize: MainAxisSize.min, children: [
+            RelicIcon(relic, size: 28),
+            const SizedBox(width: 8),
+            Text('${d.name} 획득', style: ts(14, c: Colors.white)),
+          ]),
         ),
       ),
     );
@@ -444,15 +515,14 @@ class _ScoreChipState extends State<_ScoreChip> {
                     tween: Tween(begin: 1.35, end: 1),
                     duration: const Duration(milliseconds: 380),
                     curve: Curves.easeOutBack,
-                    builder: (_, t, child) =>
-                        Transform.scale(scale: _gainKey == 0 ? 1 : t, child: child),
+                    builder: (_, t, child) => Transform.scale(
+                        scale: _gainKey == 0 ? 1 : t, child: child),
                     child: Text('${widget.total}',
                         style: ts(18,
                             w: FontWeight.w800,
                             c: reached ? C.primaryInk : C.text)),
                   ),
-                  Text(' / ${widget.target}',
-                      style: ts(12, c: C.muted)),
+                  Text(' / ${widget.target}', style: ts(12, c: C.muted)),
                 ],
               ),
               const SizedBox(height: 6),
