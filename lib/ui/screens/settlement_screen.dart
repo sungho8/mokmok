@@ -97,6 +97,9 @@ class _SettlementScreenState extends State<SettlementScreen>
   // 진행 상태
   int _gen = 0;
   double speed = 1;
+
+  /// 정산이 길어질수록 빨라지는 배속. 줄 하나 지날 때마다 올라간다.
+  double tempo = 1;
   _Phase phase = _Phase.idle;
   int cur = -1;
   int calcN = 0;
@@ -203,31 +206,43 @@ class _SettlementScreenState extends State<SettlementScreen>
   static const _sweepMs = [260, 340, 480, 720];
   static const _holdMs = [500, 650, 1000, 1500];
 
-  Future<bool> _wait(int g, int ms) async {
-    await Future<void>.delayed(Duration(milliseconds: (ms / speed).round()));
+  /// 줄 n개째(0부터)의 배속. 처음 몇 줄은 그대로, 그 뒤 점점 빨라져 최대 3.2배.
+  /// 큰 줄은 덜 빨라져서 터지는 맛을 남긴다.
+  static double _tempoFor(int n, _Step st) {
+    final t = min(3.2, 1 + 0.16 * max(0, n - 2));
+    if (st.epic) return pow(t, 0.35).toDouble();
+    if (st.big) return pow(t, 0.6).toDouble();
+    return t;
+  }
+
+  /// fixed 면 배속을 받지 않는다 (장 넘김·목표 돌파).
+  Future<bool> _wait(int g, int ms, {bool fixed = false}) async {
+    final k = speed * (fixed ? 1 : tempo);
+    await Future<void>.delayed(Duration(milliseconds: (ms / k).round()));
     return mounted && g == _gen && !done;
   }
 
   Future<void> _run() async {
     final g = ++_gen;
-    if (!await _wait(g, 500)) return;
+    tempo = 1;
+    if (!await _wait(g, 500, fixed: true)) return;
     _Kind? chapter;
-    var inChapter = 0;
+    var lineNo = 0;
     for (var i = 0; i < steps.length; i++) {
       final st = steps[i];
       if (st.kind != chapter) {
         chapter = st.kind;
-        inChapter = 0;
         setState(() {
           section = st.kind;
           cur = -1;
           relicTags = {};
         });
         Fx.I.play(Snd.chip, volume: 0.4);
-        if (!await _wait(g, i == 0 ? 450 : 650)) return;
+        if (!await _wait(g, i == 0 ? 450 : 650, fixed: true)) return;
       }
-      // 한 장 안에서 작은 줄이 많으면 점점 빨라진다.
-      final quick = max(0.55, pow(0.9, inChapter++).toDouble());
+      // 정산 전체에서 줄이 지날수록 점점 빨라진다 (장이 바뀌어도 이어짐).
+      tempo = _tempoFor(lineNo++, st);
+      fly.duration = Duration(milliseconds: (560 / max(1.0, tempo * 0.8)).round());
       relicTags = {};
 
       if (st.kind == _Kind.bonus) {
@@ -253,7 +268,8 @@ class _SettlementScreenState extends State<SettlementScreen>
         phase = _Phase.sweep;
         calcN = 0;
       });
-      sweep.duration = Duration(milliseconds: (sweepMs / speed).round());
+      sweep.duration =
+          Duration(milliseconds: (sweepMs / (speed * tempo)).round());
       sweep.forward(from: 0);
       // 내 줄은 콤보가 이어질수록 한 음씩 올라감.
       if (st.kind == _Kind.rival) {
@@ -290,9 +306,7 @@ class _SettlementScreenState extends State<SettlementScreen>
       if (crossed) {
         if (!await _goal(g)) return;
       } else {
-        final hold = st.kind == _Kind.rival
-            ? 650 * quick
-            : _holdMs[h] * (h <= 1 ? quick : 1.0);
+        final hold = st.kind == _Kind.rival ? 650 : _holdMs[h];
         if (!await _wait(g, hold.round())) return;
       }
     }
@@ -397,7 +411,7 @@ class _SettlementScreenState extends State<SettlementScreen>
 
   /// 목표 돌파: 0.26초 멈춤 → 목표선 파편 + 띠 + 색종이.
   Future<bool> _goal(int g) async {
-    if (!await _wait(g, 260)) return false;
+    if (!await _wait(g, 260, fixed: true)) return false;
     setState(() => goalHit = true);
     goalFx.forward(from: 0);
     confetti.forward(from: 0);
@@ -405,7 +419,7 @@ class _SettlementScreenState extends State<SettlementScreen>
     shake.forward(from: 0);
     Fx.I.play(Snd.goal);
     Fx.I.buzz(Buzz.heavy);
-    return _wait(g, 2000);
+    return _wait(g, 2000, fixed: true);
   }
 
   void _finish() {
