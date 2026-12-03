@@ -56,6 +56,8 @@ class BoardView extends StatefulWidget {
     this.lastRival = const [],
     this.lastBombed,
     this.onTap,
+    this.onInspect,
+    this.highlight = const {},
     this.canTapCell,
     this.enabled = true,
     this.bursts = true,
@@ -79,6 +81,12 @@ class BoardView extends StatefulWidget {
   final int? lastBombed;
   final ValueChanged<int>? onTap;
 
+  /// 돌이 있는 칸을 탭(또는 길게 누름)하면 돌 정보 보기.
+  final ValueChanged<int>? onInspect;
+
+  /// 돌 정보를 보는 동안 밝게 표시할 칸 (그 돌이 걸린 줄).
+  final Set<int> highlight;
+
   /// 둘 수 있는 칸인지 (없으면 빈칸만). 다리돌·유령돌은 잠긴 칸·라이벌 돌도.
   final bool Function(int)? canTapCell;
 
@@ -99,6 +107,19 @@ class BoardView extends StatefulWidget {
 
   /// focusLine 이 아닌 칸을 어둡게 (큰 줄 집중).
   final bool dimOthers;
+
+  /// 판 위젯 안에서 칸 i 의 가운데 좌표와 칸 크기 (build 와 같은 계산).
+  static (Offset, double) cellGeom(Board board, double width, int i) {
+    const pad = 10.0;
+    final gap = board.width >= 8 ? 3.0 : (board.width >= 7 ? 4.0 : 6.0);
+    final cell = (width - pad * 2 - gap * (board.width - 1)) / board.width;
+    final x = i % board.width, y = i ~/ board.width;
+    return (
+      Offset(
+          pad + x * (cell + gap) + cell / 2, pad + y * (cell + gap) + cell / 2),
+      cell
+    );
+  }
 
   @override
   State<BoardView> createState() => _BoardViewState();
@@ -346,8 +367,17 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
 
     final canTap = widget._tappable(i);
     final special = canTap && c != Cell.empty;
+    final stone = c == Cell.mine || c == Cell.rival;
+    final inspect = widget.enabled && stone ? widget.onInspect : null;
+    final lit = widget.highlight.contains(i);
+    if (lit) bg = Color.lerp(bg, C.line, 0.85)!;
     return GestureDetector(
-      onTap: canTap ? () => widget.onTap!(i) : null,
+      onTap: canTap
+          ? () => widget.onTap!(i)
+          : inspect == null
+              ? null
+              : () => inspect(i),
+      onLongPress: inspect == null ? null : () => inspect(i),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 220),
         width: size,
@@ -355,11 +385,13 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.circular(radius),
-          border: special
-              ? Border.all(color: C.primaryInk, width: 2)
-              : i == widget.lastBombed
-                  ? Border.all(color: C.rival, width: 2)
-                  : null,
+          border: lit
+              ? Border.all(color: C.gold, width: 2)
+              : special
+                  ? Border.all(color: C.primaryInk, width: 2)
+                  : i == widget.lastBombed
+                      ? Border.all(color: C.rival, width: 2)
+                      : null,
         ),
       ),
     );
@@ -391,14 +423,14 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
       );
     }
 
-    final isNew = i == widget.lastPlaced || widget.lastRival.contains(i);
-    if (isNew) {
-      stone = TweenAnimationBuilder<double>(
-        key: ValueKey('pop-$i-${c.name}'),
-        tween: Tween(begin: 0.3, end: 1),
-        duration: const Duration(milliseconds: 320),
-        curve: Curves.easeOutBack,
-        builder: (_, v, child) => Transform.scale(scale: v, child: child),
+    final rivalOrder = c == Cell.rival ? widget.lastRival.indexOf(i) : -1;
+    final isNew = (c == Cell.mine && i == widget.lastPlaced) || rivalOrder >= 0;
+    if (isNew && !widget.dark) {
+      stone = _Drop(
+        key: ValueKey('drop-$i-${c.name}'),
+        size: size,
+        rival: c == Cell.rival,
+        order: widget.lastRival.length > 1 ? rivalOrder + 1 : 0,
         child: stone,
       );
     }
@@ -414,6 +446,146 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
       ),
     );
   }
+}
+
+/// 막 놓인 돌: 위에서 떨어져 눌렸다 펴지고 물결 고리가 한 번 퍼진다.
+/// 라이벌 돌은 내 다음 수까지 점선 고리(+ 여러 개면 순번)가 남는다.
+class _Drop extends StatelessWidget {
+  const _Drop({
+    super.key,
+    required this.size,
+    required this.rival,
+    required this.order,
+    required this.child,
+  });
+  final double size;
+  final bool rival;
+  final int order;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final ink = rival ? C.rivalInk : C.primaryInk;
+    final ring = rival ? C.rival : C.primary;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 520),
+      builder: (_, t, stone) {
+        // 0~0.35 떨어짐 · 0.35~0.55 눌림 · 0.55~1 펴짐
+        double dy = 0, sx = 1, sy = 1, op = 1;
+        if (t < 0.35) {
+          final e = Curves.easeIn.transform(t / 0.35);
+          dy = -size * 0.75 * (1 - e);
+          sx = sy = 1.18 - 0.08 * e;
+          op = (t / 0.12).clamp(0.0, 1.0);
+        } else if (t < 0.55) {
+          final e = (t - 0.35) / 0.2;
+          sx = 1.1 + 0.08 * sin(e * pi);
+          sy = 1.1 - 0.32 * sin(e * pi);
+          if (e > 0.5) {
+            sx = 1 + 0.18 * (1 - e);
+            sy = 1 - 0.1 * (1 - e);
+          }
+        } else {
+          final e = Curves.easeOutBack.transform((t - 0.55) / 0.45);
+          sx = 1.02 - 0.02 * e;
+          sy = 0.96 + 0.04 * e;
+        }
+        final rt = ((t - 0.35) / 0.65).clamp(0.0, 1.0);
+        return Stack(
+          clipBehavior: Clip.none,
+          alignment: Alignment.center,
+          children: [
+            if (rt > 0 && rt < 1)
+              Positioned.fill(
+                child: OverflowBox(
+                  maxWidth: size * 2,
+                  maxHeight: size * 2,
+                  child: Container(
+                    width: size * (0.8 + 1.0 * rt),
+                    height: size * (0.8 + 1.0 * rt),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      border: Border.all(
+                          color: ring.withValues(alpha: 1 - rt), width: 3),
+                    ),
+                  ),
+                ),
+              ),
+            if (rival)
+              Opacity(
+                opacity: ((t - 0.5) / 0.5).clamp(0.0, 1.0),
+                child: CustomPaint(
+                  size: Size.square(size * 0.98),
+                  painter: _DashRing(ink),
+                ),
+              ),
+            Opacity(
+              opacity: op,
+              child: Transform.translate(
+                offset: Offset(0, dy),
+                child: Transform(
+                  alignment: Alignment.bottomCenter,
+                  transform: Matrix4.diagonal3Values(sx, sy, 1),
+                  child: stone,
+                ),
+              ),
+            ),
+            if (order > 0)
+              Positioned(
+                right: -size * 0.12,
+                top: -size * 0.14,
+                child: Transform.scale(
+                  scale: ((t - 0.35) / 0.25).clamp(0.0, 1.0),
+                  child: Container(
+                    width: max(16, size * 0.42),
+                    height: max(16, size * 0.42),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: ink,
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                    ),
+                    child: Text('$order',
+                        style: TextStyle(
+                            fontSize: max(10, size * 0.24),
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                            height: 1)),
+                  ),
+                ),
+              ),
+          ],
+        );
+      },
+      child: child,
+    );
+  }
+}
+
+class _DashRing extends CustomPainter {
+  _DashRing(this.color);
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final p = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2
+      ..strokeCap = StrokeCap.round;
+    final r = size.width / 2;
+    final c = Offset(r, r);
+    const n = 12;
+    for (var k = 0; k < n; k++) {
+      final a = k * 2 * pi / n;
+      canvas.drawArc(Rect.fromCircle(center: c, radius: r), a,
+          2 * pi / n * 0.55, false, p);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashRing old) => old.color != color;
 }
 
 /// 어두운 판(정산 밤 무대) 색.

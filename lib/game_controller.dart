@@ -15,6 +15,11 @@ enum Screen { home, intro, game, settlement }
 
 /// 화면 흐름과 게임 진행을 묶는 컨트롤러.
 /// 스테이지 하나 = 한 판. 유물은 판 안에서 5수마다 고르고 판이 끝나면 사라진다.
+/// 라이벌 연출 간격: 차례 띠 → 첫 돌, 돌 사이, 마지막 돌 → 내 차례.
+const kRivalFirstMs = 480;
+const kRivalNextMs = 620;
+const kRivalEndMs = 260;
+
 class GameController extends ChangeNotifier {
   GameController(this.progress) {
     // 테스트용: 주소 뒤에 ?stage=2 를 붙이면 모든 스테이지가 열리고 그 스테이지를 바로 고른다.
@@ -83,6 +88,9 @@ class GameController extends ChangeNotifier {
   /// 라이벌이 두는 중이면 입력을 막는다.
   bool busy = false;
 
+  /// 라이벌 차례가 시작될 때마다 1씩 (차례 띠 연출 키).
+  int rivalTurnId = 0;
+
   /// 지금 고르고 있는 유물 후보 (없으면 null).
   List<Relic>? relicOffer;
   RelicGrade? relicOfferGrade;
@@ -103,6 +111,15 @@ class GameController extends ChangeNotifier {
 
   /// 실시간 예상 점수.
   RoundResult get live => _score(stage!);
+
+  /// 칸 i 의 돌이 지금 점수에 주는 몫 (그 돌을 뺐을 때와의 차이).
+  int contributionOf(int i) {
+    final s = stage!;
+    final b = s.board.copy()..clear(i);
+    final without = Scorer.score(b, run!.relics,
+        target: s.target, rerollsLeft: s.rerollsLeft);
+    return live.total - without.total;
+  }
 
   RoundResult _score(StageState s) => Scorer.score(s.board, run!.relics,
       target: s.target, rerollsLeft: s.rerollsLeft);
@@ -190,9 +207,12 @@ class GameController extends ChangeNotifier {
     if (!out.turnDone) return;
 
     busy = true;
+    rivalTurnId++;
     notifyListeners();
+    // '라이벌 차례' 띠가 지나간 뒤 하나씩 떨어진다 (어디에 뒀는지 보이게).
     for (var k = 0; k < s.def.rivalPerTurn; k++) {
-      await Future<void>.delayed(const Duration(milliseconds: 320));
+      await Future<void>.delayed(
+          Duration(milliseconds: k == 0 ? kRivalFirstMs : kRivalNextMs));
       final rb = live;
       final m = run!.rivalMove(s, _ai!, extra: k > 0);
       if (m == null) break;
@@ -200,6 +220,7 @@ class GameController extends ChangeNotifier {
       s.lastRival = [...s.lastRival, m];
       notifyListeners();
     }
+    await Future<void>.delayed(const Duration(milliseconds: kRivalEndMs));
     final finished = s.turn;
     if (run!.endTurn(s).isNotEmpty) {
       await Future<void>.delayed(const Duration(milliseconds: 260));

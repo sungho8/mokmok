@@ -149,4 +149,19 @@ void main() {
       expect(s.board.isFull, isTrue, reason: '스테이지 ${d.number}');
     }
   });
+
+  test('시작 화면 규칙 카드: 처음 나오는 요소만 NEW', () {
+    expect(stageNotes(stageDefs[0]), isEmpty);
+    final s11 = stageNotes(stageDefs[10]);
+    expect(s11.first.isNew, isTrue);
+    expect(s11.first.title, contains('2번'));
+    // 5스테이지 중력은 처음, 14스테이지 중력은 다시 나옴
+    expect(stageNotes(stageDefs[4]).single.isNew, isTrue);
+    expect(
+        stageNotes(stageDefs[13])
+            .where((n) => n.title == '중력')
+            .single
+            .isNew,
+        isFalse);
+  });
 }

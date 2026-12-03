@@ -19,12 +19,24 @@ class C {
   static const gold = Color(0xFFFBBF24);
   static const danger = Color(0xFFB91C1C);
 
+  /// 밤 무대(정산·스테이지 시작 배너·돌 카드) 남색.
+  static const night = Color(0xFF1B2A4E);
+  static const nightText = Color(0xFFC7CCE8);
+
   static const tier = {
     1: Color(0xFF9CA3AF),
     2: Color(0xFF0EA5E9),
     3: Color(0xFFA855F7),
     4: Color(0xFFF59E0B),
   };
+
+  /// 등급 이름.
+  static String tierName(int tier) => switch (tier) {
+        1 => '일반',
+        2 => '고급',
+        3 => '희귀',
+        _ => '전설',
+      };
 }
 
 ThemeData buildTheme() {

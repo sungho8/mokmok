@@ -400,3 +400,43 @@ List<int> tierOddsFor(int stage) {
   o[0] += 100 - o.reduce((x, y) => x + y);
   return o;
 }
+
+/// 스테이지 시작 화면에 보여 줄 규칙 카드 하나.
+class StageNote {
+  const StageNote(this.title, this.desc, {this.isNew = false});
+  final String title;
+  final String desc;
+
+  /// 이 스테이지에서 처음 나오는 요소.
+  final bool isNew;
+}
+
+/// 이 스테이지의 특별한 점. 앞 스테이지에 없던 것은 isNew.
+List<StageNote> stageNotes(StageDef d) {
+  final before = stageDefs.where((s) => s.number < d.number);
+  final notes = <StageNote>[];
+  if (d.rivalPerTurn > 1) {
+    notes.add(StageNote('라이벌이 한 턴에 ${d.rivalPerTurn}번',
+        '대신 라이벌 줄 감점은 ×${d.rivalScale.toString().replaceFirst(RegExp(r'\.?0+$'), '')}만 받아요',
+        isNew: !before.any((s) => s.rivalPerTurn >= d.rivalPerTurn)));
+  }
+  if (d.strength == RivalStrength.strong) {
+    notes.add(StageNote('강한 라이벌', '라이벌이 내 줄을 더 잘 막아요',
+        isNew: !before.any((s) => s.strength == RivalStrength.strong)));
+  }
+  for (final r in d.rules) {
+    notes.add(
+        StageNote(r.label, r.desc(d), isNew: !before.any((s) => s.has(r))));
+  }
+  if (d.shopSize < 3) {
+    notes.add(StageNote('좁은 상점', '상점에 돌이 ${d.shopSize}개만 나와요',
+        isNew: !before.any((s) => s.shopSize < 3)));
+  }
+  if (d.rerolls == 0) {
+    notes.add(StageNote('리롤 없음', '나온 돌 중에서만 골라야 해요',
+        isNew: !before.any((s) => s.rerolls == 0)));
+  }
+  // 새 요소를 앞에.
+  notes.sort((a, b) => (b.isNew ? 1 : 0) - (a.isNew ? 1 : 0));
+  return notes;
+}
