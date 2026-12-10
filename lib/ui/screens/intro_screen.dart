@@ -17,32 +17,40 @@ class IntroScreen extends StatelessWidget {
     final def = run.stageDef;
     final target = targetFor(def, run.rank);
     final notes = stageNotes(def);
+    // 시작 버튼은 늘 아래에 보이고, 내용이 넘치면 위쪽만 스크롤.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        _banner(def, run.rank, target),
         Expanded(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 18, 20, 0),
+          child: SingleChildScrollView(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _Rise(
-                  delay: 160,
-                  child: Row(
+                _banner(def, run.rank, target),
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 18, 20, 4),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
-                      BoardView(board: def.build(), width: 140, enabled: false),
-                      const SizedBox(width: 12),
-                      Expanded(child: _tiles(def)),
+                      _Rise(
+                        delay: 160,
+                        child: Row(
+                          children: [
+                            BoardView(
+                                board: def.build(), width: 140, enabled: false),
+                            const SizedBox(width: 12),
+                            Expanded(child: _tiles(def)),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      for (var k = 0; k < notes.length; k++) ...[
+                        _Rise(delay: 260 + k * 90, child: _note(notes[k])),
+                        const SizedBox(height: 8),
+                      ],
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
-                for (var k = 0; k < notes.length && k < 3; k++) ...[
-                  _Rise(delay: 260 + k * 90, child: _note(notes[k])),
-                  const SizedBox(height: 8),
-                ],
-                const Spacer(),
               ],
             ),
           ),
@@ -56,6 +64,8 @@ class IntroScreen extends StatelessWidget {
   }
 
   Widget _banner(StageDef def, int rank, int target) {
+    final stars = c.progress.starsOf(def.number);
+    final best = c.progress.bestScores[def.number];
     return Container(
       color: C.night,
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
@@ -118,22 +128,32 @@ class IntroScreen extends StatelessWidget {
                     Text('$target',
                         style: ts(32,
                             w: FontWeight.w800, c: Colors.white, h: 1.1)),
+                    if (best != null) ...[
+                      const SizedBox(height: 2),
+                      Text('내 최고 $best점',
+                          style: ts(12, c: const Color(0xFFFDE68A))),
+                    ],
                   ],
                 ),
                 const Spacer(),
-                for (final (k, v) in [
-                  (1, target),
-                  (2, (target * 1.5).round()),
-                  (3, target * 2)
-                ]) ...[
+                for (var k = 1; k <= 3; k++) ...[
                   const SizedBox(width: 12),
                   Column(children: [
                     Row(children: [
                       for (var j = 0; j < k; j++)
-                        const Icon(Icons.star_rounded, size: 15, color: C.gold),
+                        Icon(
+                            k <= stars
+                                ? Icons.star_rounded
+                                : Icons.star_outline_rounded,
+                            size: 15,
+                            color: k <= stars ? C.gold : C.nightText),
                     ]),
                     const SizedBox(height: 2),
-                    Text('$v', style: ts(12, c: const Color(0xFFFDE68A))),
+                    Text('${starNeed(target, k)}',
+                        style: ts(12,
+                            c: k <= stars
+                                ? const Color(0xFFFDE68A)
+                                : C.nightText)),
                   ]),
                 ],
               ]),

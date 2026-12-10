@@ -85,7 +85,7 @@ class _GameScreenState extends State<GameScreen> {
               onTap: _closeInspect,
             ),
           ),
-          _bubble(box.maxWidth, max(box.maxHeight, kGameMinH)),
+          _bubble(box.maxWidth, box.maxHeight),
         ],
         if (c.lastRelic != null)
           Positioned(

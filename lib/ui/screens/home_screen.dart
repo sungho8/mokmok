@@ -61,8 +61,12 @@ class HomeScreen extends StatelessWidget {
           Row(children: [
             Text('스테이지 고르기', style: ts(15, w: FontWeight.w800)),
             const Spacer(),
+            const Icon(Icons.star_rounded, size: 16, color: C.gold),
+            const SizedBox(width: 2),
+            Text('${p.totalStars(stageDefs.length)} / ${stageDefs.length * 3}',
+                style: ts(13, w: FontWeight.w700)),
             Text(
-                '${c.progress.maxCleared.clamp(0, stageDefs.length)} / ${stageDefs.length} 클리어',
+                ' · ${p.maxCleared.clamp(0, stageDefs.length)} / ${stageDefs.length} 클리어',
                 style: ts(13, w: FontWeight.w400, c: C.muted)),
           ]),
           const SizedBox(height: 8),
@@ -87,6 +91,7 @@ class HomeScreen extends StatelessWidget {
     final def = stageDefs[i];
     final open = c.isStageOpen(i);
     final cleared = i < c.progress.maxCleared;
+    final stars = c.progress.starsOf(def.number);
     final current = open && !cleared;
     final bg = current
         ? C.primary
@@ -115,18 +120,29 @@ class HomeScreen extends StatelessWidget {
                 : null,
             child: Stack(children: [
               Center(
-                child: Text('${def.number}',
-                    style: ts(18, w: FontWeight.w800, c: fg)),
+                child: Column(mainAxisSize: MainAxisSize.min, children: [
+                  Text('${def.number}',
+                      style: ts(18, w: FontWeight.w800, c: fg, h: 1.15)),
+                  if (cleared)
+                    Semantics(
+                      label: '별 $stars개',
+                      child: Row(mainAxisSize: MainAxisSize.min, children: [
+                        for (var k = 0; k < 3; k++)
+                          Icon(Icons.star_rounded,
+                              size: 14,
+                              color: k < stars
+                                  ? const Color(0xFFF59E0B)
+                                  : C.primaryInk.withValues(alpha: 0.18)),
+                      ]),
+                    ),
+                ]),
               ),
               Positioned(
                 right: 4,
                 top: 3,
                 child: !open
                     ? const Icon(Icons.lock_rounded, size: 11, color: C.muted)
-                    : cleared
-                        ? const Icon(Icons.check_rounded,
-                            size: 12, color: C.primaryInk)
-                        : const SizedBox.shrink(),
+                    : const SizedBox.shrink(),
               ),
               if (def.boss)
                 const Positioned(

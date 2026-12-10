@@ -47,5 +47,7 @@ void main() {
     final reloaded = await Progress.load();
     expect(reloaded.runsFinished, 1);
     expect(reloaded.maxCleared, c.progress.maxCleared);
+    expect(reloaded.starsOf(1), c.lastStars);
+    expect(reloaded.bestScores[1], c.result!.total);
   }, timeout: const Timeout(Duration(minutes: 2)));
 }

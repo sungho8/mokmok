@@ -106,6 +106,10 @@ class GameController extends ChangeNotifier {
   List<StoneKind> newlyUnlocked = const [];
   bool stageUnlocked = false;
   bool rankedUp = false;
+
+  /// 이번 판의 별, 그리고 그 전까지의 최고 별.
+  int lastStars = 0;
+  int starsBefore = 0;
   int bestLine = 0;
   int fives = 0;
 
@@ -329,6 +333,13 @@ class GameController extends ChangeNotifier {
     p.runsFinished++;
     stageUnlocked = false;
     rankedUp = false;
+    final number = r.stageIndex + 1;
+    final total = result!.total;
+    starsBefore = p.starsOf(number);
+    lastStars = starsFor(total, stage!.target);
+    if (lastStars > (p.stars[number] ?? 0)) p.stars[number] = lastStars;
+    final prevBest = p.bestScores[number];
+    if (prevBest == null || total > prevBest) p.bestScores[number] = total;
     if (lastPassed) {
       p.runsCleared++;
       if (r.stageIndex + 1 > p.maxCleared) {

@@ -16,6 +16,28 @@ class Progress {
   int runsFinished = 0;
   int runsCleared = 0;
 
+  /// 스테이지 번호 → 지금까지 가장 많이 받은 별 (1~3). 급수가 올라도 남는다.
+  Map<int, int> stars = {};
+
+  /// 스테이지 번호 → 최고 점수 (실패한 판 포함).
+  Map<int, int> bestScores = {};
+
+  /// 별점을 저장하기 전에 깬 스테이지는 1개로 본다.
+  int starsOf(int stage) => stars[stage] ?? (stage <= maxCleared ? 1 : 0);
+
+  int totalStars(int stages) =>
+      [for (var n = 1; n <= stages; n++) starsOf(n)].fold(0, (a, b) => a + b);
+
+  static Map<int, int> _decode(List<String>? l) => {
+        for (final e in l ?? const <String>[])
+          if (e.split(':') case [final k, final v])
+            if ((int.tryParse(k), int.tryParse(v)) case (final n?, final x?))
+              n: x,
+      };
+
+  static List<String> _encode(Map<int, int> m) =>
+      [for (final e in m.entries) '${e.key}:${e.value}'];
+
   static Future<Progress> load() async {
     SharedPreferences? prefs;
     try {
@@ -30,6 +52,8 @@ class Progress {
     p.bestScore = prefs?.getInt('bestScore') ?? 0;
     p.runsFinished = prefs?.getInt('runsFinished') ?? 0;
     p.runsCleared = prefs?.getInt('runsCleared') ?? 0;
+    p.stars = _decode(prefs?.getStringList('stageStars'));
+    p.bestScores = _decode(prefs?.getStringList('stageBest'));
     return p;
   }
 
@@ -40,7 +64,9 @@ class Progress {
     ..maxCleared = maxCleared
     ..bestScore = bestScore
     ..runsFinished = runsFinished
-    ..runsCleared = runsCleared;
+    ..runsCleared = runsCleared
+    ..stars = Map.of(stars)
+    ..bestScores = Map.of(bestScores);
 
   /// 판을 끝낼 때마다 unlocksPerGame개씩 해금.
   int get unlockedCount =>
@@ -64,5 +90,7 @@ class Progress {
     await p.setInt('bestScore', bestScore);
     await p.setInt('runsFinished', runsFinished);
     await p.setInt('runsCleared', runsCleared);
+    await p.setStringList('stageStars', _encode(stars));
+    await p.setStringList('stageBest', _encode(bestScores));
   }
 }

@@ -515,11 +515,7 @@ class _SettlementScreenState extends State<SettlementScreen>
     _run();
   }
 
-  int _starNeed(int k) => switch (k) {
-        0 => target,
-        1 => (target * 1.5).round(),
-        _ => target * 2,
-      };
+  int _starNeed(int k) => starNeed(target, k + 1);
 
   // ── 계산 칩 ──────────────────────────────────────────
 
@@ -1451,6 +1447,9 @@ class _SettlementScreenState extends State<SettlementScreen>
       return '${rankLabel(rank + 1)} → ${rankLabel(rank)} 승급! 목표 점수가 올라가요';
     }
     if (c.stageUnlocked) return '스테이지 ${c.stage!.def.number + 1}이 열렸어요';
+    if (c.lastPassed && c.lastStars > c.starsBefore) {
+      return '별 기록 갱신! ${c.starsBefore}개 → ${c.lastStars}개';
+    }
     return null;
   }
 
@@ -1545,6 +1544,12 @@ class _SettlementScreenState extends State<SettlementScreen>
                 : '바로 다시 하기',
             icon: Icons.replay_rounded,
             onTap: c.retry),
+      if (c.hasNextStage && c.lastStars < 3) ...[
+        const SizedBox(height: 6),
+        SizedBox(
+            width: double.infinity,
+            child: _ghostButton('다시 하고 별 더 모으기', c.retry)),
+      ],
       const SizedBox(height: 6),
       Row(children: [
         Expanded(child: _ghostButton('홈으로', c.goHome)),

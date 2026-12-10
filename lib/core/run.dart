@@ -21,6 +21,17 @@ String rankLabel(int rank) => '$rank급';
 int targetFor(StageDef s, int rank) =>
     (s.baseTarget * (1 + 0.15 * (18 - rank))).round();
 
+/// 별 k개(1~3)를 받는 점수: 목표 / 1.5배 / 2배.
+int starNeed(int target, int k) => switch (k) {
+      1 => target,
+      2 => (target * 1.5).round(),
+      _ => target * 2,
+    };
+
+/// 점수로 받는 별 개수 (0~3).
+int starsFor(int total, int target) =>
+    [1, 2, 3].where((k) => total >= starNeed(target, k)).length;
+
 class PlaceOutcome {
   PlaceOutcome(
       {required this.cell,

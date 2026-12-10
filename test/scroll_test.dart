@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mokmok/core/run.dart';
 import 'package:mokmok/core/relics.dart';
 import 'package:mokmok/game_controller.dart';
 import 'package:mokmok/main.dart';
@@ -60,6 +61,28 @@ void main() {
       await reach(t, find.textContaining('시작'));
     });
 
+    testWidgets('스테이지 소개: 규칙이 많은 30스테이지 $tag', (t) async {
+      await pumpApp(t, size, (c) {
+        c.progress.stars[30] = 2;
+        c.progress.bestScores[30] = 380;
+        c.startStage(29);
+      });
+      await t.pump(const Duration(seconds: 1));
+      // 시작 버튼은 스크롤 없이 보이고, 규칙은 모두 볼 수 있어야 한다.
+      expect(find.text('시작').hitTestable(), findsOneWidget);
+      for (final n in stageNotes(stageDefs[29])) {
+        await reach(t, find.text(n.title));
+      }
+    });
+
+    testWidgets('홈: 별이 있는 타일 $tag', (t) async {
+      await pumpApp(t, size, (c) {
+        c.progress.maxCleared = 10;
+        c.progress.stars = {1: 3, 2: 2};
+      });
+      expect(find.text('13 / 90'), findsOneWidget);
+    });
+
     testWidgets('게임 $tag', (t) async {
       await pumpApp(t, size, (c) {
         c.startStage(0);
@@ -105,6 +128,22 @@ void main() {
         expect(c.run!.stageIndex, fail ? 0 : 1);
       });
     }
+
+    testWidgets('정산 통과, 별 3개 미만이면 다시 하기 $tag', (t) async {
+      await pumpApp(t, size, (c) {
+        c.demoSettlement(fail: false);
+        c.lastStars = 1;
+      });
+      await t.tapAt(Offset(size.width / 2, size.height / 3));
+      for (var i = 0; i < 40; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+      await reach(t, find.text('다시 하고 별 더 모으기'));
+      await t.tap(find.text('다시 하고 별 더 모으기'));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(c.screen, Screen.intro);
+      expect(c.run!.stageIndex, 0);
+    });
 
     // 건너뛰지 않고 끝까지 재생: 어느 순간에도 넘치지 않고, 장 순서가 맞는지.
     for (final fail in [false, true]) {

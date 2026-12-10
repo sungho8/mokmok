@@ -20,7 +20,6 @@ Future<void> main() async {
 
 // 각 화면이 넘치지 않는 최소 높이 (test/scroll_test.dart로 잰 값 + 여유).
 const kHomeMinH = 860.0;
-const kIntroMinH = 700.0;
 
 class MokMokApp extends StatelessWidget {
   const MokMokApp({super.key, required this.controller});
@@ -61,7 +60,7 @@ class MokMokApp extends StatelessWidget {
         Screen.home =>
           FillScroll(minHeight: kHomeMinH, child: HomeScreen(c: c)),
         Screen.intro =>
-          FillScroll(minHeight: kIntroMinH, child: IntroScreen(c: c)),
+          IntroScreen(c: c),
         Screen.game => GameScreen(c: c),
         Screen.settlement => SettlementScreen(c: c),
       };
