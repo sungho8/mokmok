@@ -1,5 +1,5 @@
 import 'package:flutter/services.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mokmok/core/run.dart';
 import 'package:mokmok/core/relics.dart';
@@ -53,7 +53,64 @@ void main() {
 
     testWidgets('홈 $tag', (t) async {
       await pumpApp(t, size, (_) {});
-      await reach(t, find.textContaining('목표'));
+      // 도전 버튼과 지금 스테이지가 스크롤 없이 바로 눌려야 한다.
+      expect(find.byKey(const ValueKey('play')).hitTestable(), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('stage-1')));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(c.screen, Screen.intro);
+      expect(c.run!.stageIndex, 0);
+    });
+
+    testWidgets('홈 지도: 잠긴 스테이지·게임 방법·내 위치 $tag', (t) async {
+      await pumpApp(t, size, (c) => c.mapSeen = c.progress.maxCleared = 7);
+      // 다음 스테이지(9)는 잠김.
+      await t.tap(find.byKey(const ValueKey('stage-9')));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(c.screen, Screen.home);
+      expect(find.text('스테이지 8을 깨면 열려요'), findsOneWidget);
+      await t.pump(const Duration(seconds: 3));
+
+      await t.drag(find.byType(SingleChildScrollView).first,
+          const Offset(0, -3000));
+      await t.pump(const Duration(milliseconds: 300));
+      await t.tap(find.byIcon(Icons.keyboard_arrow_up_rounded));
+      await t.pump(const Duration(milliseconds: 100));
+      await t.pump(const Duration(seconds: 1));
+      expect(find.byKey(const ValueKey('stage-8')).hitTestable(),
+          findsOneWidget);
+
+      await t.tap(find.byIcon(Icons.question_mark_rounded));
+      await t.pump(const Duration(milliseconds: 400));
+      await reach(t, find.text('확인'));
+    });
+
+    testWidgets('홈 지도: 깨고 돌아오면 다음 스테이지로 걸어감 $tag', (t) async {
+      await pumpApp(t, size, (c) => c.startStage(4));
+      c.progress.maxCleared = 5;
+      c.mapSeen = 4;
+      c.goHome();
+      await t.pump(const Duration(milliseconds: 300));
+      // 도착 전에는 다음 돌이 아직 잠긴 모습, 도착하면 열린다.
+      final lock = find.descendant(
+          of: find.byKey(const ValueKey('stage-6')),
+          matching: find.byIcon(Icons.lock_rounded));
+      expect(lock, findsOneWidget);
+      for (var i = 0; i < 40; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+      expect(lock, findsNothing);
+      expect(c.mapSeen, 5);
+      await t.tap(find.byKey(const ValueKey('stage-6')));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(c.run!.stageIndex, 5);
+    });
+
+    testWidgets('홈 지도: 다 깼을 때 $tag', (t) async {
+      await pumpApp(t, size, (c) => c.mapSeen = c.progress.maxCleared = 30);
+      expect(find.text('다시 도전'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('play')));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(c.run!.stageIndex, 29);
     });
 
     testWidgets('스테이지 소개 $tag', (t) async {

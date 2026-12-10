@@ -7,8 +7,12 @@ import '../theme.dart';
 
 /// 모바일 세로 화면 기준. 데스크톱 브라우저에서는 가운데 430px 폭으로.
 class PhoneFrame extends StatelessWidget {
-  const PhoneFrame({super.key, required this.child, this.color = C.bg});
+  const PhoneFrame(
+      {super.key, required this.child, this.color = C.bg, this.full = false});
   final Widget child;
+
+  /// 안전 영역(상태 표시줄 등)까지 채운다.
+  final bool full;
   final Color color;
 
   @override
@@ -17,6 +21,8 @@ class PhoneFrame extends StatelessWidget {
       duration: const Duration(milliseconds: 300),
       color: color,
       child: SafeArea(
+        top: !full,
+        bottom: !full,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 430),

@@ -21,7 +21,7 @@ const kRivalNextMs = 620;
 const kRivalEndMs = 260;
 
 class GameController extends ChangeNotifier {
-  GameController(this.progress) {
+  GameController(this.progress) : mapSeen = progress.maxCleared {
     // 테스트용: 주소 뒤에 ?stage=2 를 붙이면 모든 스테이지가 열리고 그 스테이지를 바로 고른다.
     // 앱 빌드에서는 --dart-define=STAGE=5.
     const stageDefine = String.fromEnvironment('STAGE');
@@ -80,6 +80,9 @@ class GameController extends ChangeNotifier {
   final Progress progress;
   Screen screen = Screen.home;
   bool testMode = false;
+
+  /// 홈 지도에서 내 돌이 마지막으로 서 있던 스테이지 (새로 깨면 여기서부터 걸어간다).
+  int mapSeen;
 
   RunState? run;
   StageState? stage;
