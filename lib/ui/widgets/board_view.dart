@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 
 import '../../core/board.dart';
+import '../../core/hints.dart';
 import '../../core/scoring.dart';
 import '../../core/stones.dart';
 import '../theme.dart';
@@ -64,6 +65,8 @@ class BoardView extends StatefulWidget {
     this.badges = true,
     this.dark = false,
     this.dimOthers = false,
+    this.hints = const {},
+    this.gains = const {},
   });
 
   final Board board;
@@ -108,11 +111,15 @@ class BoardView extends StatefulWidget {
   /// focusLine 이 아닌 칸을 어둡게 (큰 줄 집중).
   final bool dimOthers;
 
+  /// 고른 돌을 두면 효과가 나는 칸 (금색 = 바로 점수, 초록 = 자리 조건 맞음).
+  final Map<int, CellHint> hints;
+
+  /// 판 위 특수 돌이 지금 효과로 더하는(빼는) 점수. 돌 아래 작은 칩.
+  final Map<int, int> gains;
+
   /// 판 위젯 안에서 칸 i 의 가운데 좌표와 칸 크기 (build 와 같은 계산).
   static (Offset, double) cellGeom(Board board, double width, int i) {
-    const pad = 10.0;
-    final gap = board.width >= 8 ? 3.0 : (board.width >= 7 ? 4.0 : 6.0);
-    final cell = (width - pad * 2 - gap * (board.width - 1)) / board.width;
+    final (pad, gap, cell) = metrics(board, width);
     final x = i % board.width, y = i ~/ board.width;
     return (
       Offset(
@@ -120,6 +127,18 @@ class BoardView extends StatefulWidget {
       cell
     );
   }
+
+  /// 판 안쪽 여백 · 칸 사이 · 칸 크기. 큰 판일수록 여백을 줄여 칸을 키운다.
+  static (double, double, double) metrics(Board board, double width) {
+    final n = board.width;
+    final pad = n >= 8 ? 6.0 : (n >= 7 ? 8.0 : 10.0);
+    final gap = n >= 8 ? 2.0 : (n >= 7 ? 3.0 : 5.0);
+    final cell = (width - pad * 2 - gap * (n - 1)) / n;
+    return (pad, gap, cell);
+  }
+
+  /// 칸 안에서 돌이 차지하는 비율. 큰 판은 칸이 작아서 돌을 더 꽉 채운다.
+  static double stoneRatio(Board board) => board.width >= 8 ? 0.88 : 0.82;
 
   @override
   State<BoardView> createState() => _BoardViewState();
@@ -205,12 +224,9 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     final board = widget.board;
-    const pad = 10.0;
-    final gap = board.width >= 8 ? 3.0 : (board.width >= 7 ? 4.0 : 6.0);
-    final cell =
-        (widget.width - pad * 2 - gap * (board.width - 1)) / board.width;
+    final (pad, gap, cell) = BoardView.metrics(board, widget.width);
     final geo = _Geo(pad, gap, cell);
-    final radius = board.width >= 8 ? 6.0 : 8.0;
+    final radius = board.width >= 8 ? 5.0 : 8.0;
 
     // 칸마다 가장 높은 줄 단계.
     final heatOf = <int, Heat>{};
@@ -230,7 +246,7 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
     final dimming = widget.dimOthers && widget.focusLine != null;
 
     Widget grid(Widget Function(int i) cellBuilder) => Padding(
-          padding: const EdgeInsets.all(pad),
+          padding: EdgeInsets.all(pad),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -403,10 +419,13 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
     if (c == Cell.mine) {
       stone = StoneView(
           kind: widget.board.kinds[i] ?? StoneKind.basic,
-          size: size * 0.78,
+          size: size * BoardView.stoneRatio(widget.board),
           cut: widget.dark ? BoardDark.cell : C.cell);
     } else if (c == Cell.rival) {
-      stone = StoneView(kind: StoneKind.basic, size: size * 0.78, rival: true);
+      stone = StoneView(
+          kind: StoneKind.basic,
+          size: size * BoardView.stoneRatio(widget.board),
+          rival: true);
     }
     if (stone == null) {
       // 금수 칸: 빈칸인데 둘 수 없으면 옅은 ×.
@@ -414,12 +433,15 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
           widget.enabled &&
           widget.canTapCell != null &&
           !widget.canTapCell!(i);
+      final hint = widget.enabled ? widget.hints[i] : null;
       return SizedBox.square(
         dimension: size,
         child: forbidden
             ? Icon(Icons.close_rounded,
                 size: size * 0.5, color: C.rival.withValues(alpha: 0.45))
-            : null,
+            : hint == null
+                ? null
+                : Center(child: _HintMark(hint: hint, size: size)),
       );
     }
 
@@ -434,16 +456,112 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
         child: stone,
       );
     }
+    final gain = c == Cell.mine ? widget.gains[i] : null;
     return SizedBox.square(
       dimension: size,
-      child: Center(
-        child: AnimatedScale(
-          scale: focus ? 1.12 : 1.0,
-          duration: const Duration(milliseconds: 160),
-          curve: Curves.easeOutBack,
-          child: stone,
-        ),
+      child: Stack(
+        clipBehavior: Clip.none,
+        alignment: Alignment.center,
+        children: [
+          AnimatedScale(
+            scale: focus ? 1.12 : 1.0,
+            duration: const Duration(milliseconds: 160),
+            curve: Curves.easeOutBack,
+            child: stone,
+          ),
+          if (gain != null)
+            Positioned(
+              bottom: -size * 0.1,
+              child: _GainChip(gain: gain, size: size),
+            ),
+        ],
       ),
+    );
+  }
+}
+
+/// 돌을 고른 동안 빈칸에 뜨는 표시.
+/// 금색 알약 = 여기 두면 이 돌 효과로 바로 붙는 점수, 초록 원 = 자리 조건이 맞는 칸.
+class _HintMark extends StatelessWidget {
+  const _HintMark({required this.hint, required this.size});
+  final CellHint hint;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final fs = max(10.0, size * 0.3);
+    if (hint.fires) {
+      return Container(
+        padding: EdgeInsets.symmetric(horizontal: size * 0.08, vertical: 2),
+        decoration: BoxDecoration(
+          color: C.gold,
+          borderRadius: BorderRadius.circular(size * 0.2),
+          boxShadow: [
+            BoxShadow(
+                color: C.gold.withValues(alpha: 0.45), blurRadius: size * 0.2)
+          ],
+        ),
+        child: Text(hint.label,
+            maxLines: 1,
+            style: TextStyle(
+                fontFamily: 'Pretendard',
+                fontSize: fs,
+                height: 1.1,
+                fontWeight: FontWeight.w800,
+                color: C.onPrimary)),
+      );
+    }
+    return Container(
+      width: size * 0.7,
+      height: size * 0.7,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        color: C.primary.withValues(alpha: 0.2),
+        border: Border.all(color: C.primary, width: 1.5),
+      ),
+      child: hint.label.isEmpty
+          ? null
+          : FittedBox(
+              child: Padding(
+                padding: const EdgeInsets.all(2),
+                child: Text(hint.label,
+                    style: TextStyle(
+                        fontFamily: 'Pretendard',
+                        fontSize: fs * 0.9,
+                        height: 1,
+                        fontWeight: FontWeight.w800,
+                        color: C.primaryInk)),
+              ),
+            ),
+    );
+  }
+}
+
+/// 판 위 특수 돌 아래 칩: 지금 이 돌 효과로 더해지는(빠지는) 점수.
+class _GainChip extends StatelessWidget {
+  const _GainChip({required this.gain, required this.size});
+  final int gain;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final up = gain > 0;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 1),
+      decoration: BoxDecoration(
+        color: up ? C.gold : C.rival,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: Colors.white, width: 1.2),
+      ),
+      child: Text(up ? '+$gain' : '−${-gain}',
+          maxLines: 1,
+          style: TextStyle(
+              fontFamily: 'Pretendard',
+              fontSize: max(9.0, size * 0.24),
+              height: 1.1,
+              fontWeight: FontWeight.w800,
+              color: up ? C.onPrimary : Colors.white)),
     );
   }
 }

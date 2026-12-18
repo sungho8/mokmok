@@ -1,7 +1,7 @@
 # 목목(MokMok) — 프로젝트 인수인계 (Claude Code용)
 
 > 이 파일은 이전 계정의 Claude 작업 맥락을 이어받기 위한 문서다. 새 세션은 이 파일부터 읽고 시작할 것.
-> 최종 갱신: 2026-12-10
+> 최종 갱신: 2026-12-18
 
 ## 작업 방식 (사용자 선호)
 - 한국어로 대화. 직접적·실용적으로, 짧게 설명하고 다음 할 일을 분명히.
@@ -92,6 +92,12 @@
   - 떠 있는 UI: 위 급수·별·돌(누르면 '내 기록' 팝업), 오른쪽 소리·진동·게임 방법, 아래 '도전' 버튼, 멀어지면 '내 위치로' 버튼. 잠긴 돌을 누르면 안내.
   - 홈만 화면 끝까지 채움(`PhoneFrame.full`). 최고 점수·게임 설명은 홈에서 팝업으로 옮김. `kHomeMinH` 삭제. 지역 이름은 새로 붙임.
 
+- **(2026-12-18) 큰 판·돌 효과 보기 개선** ("타일 수가 늘수록 판이 작아 보임", "돌 효과가 바로 안 보이고 직관적이지 않음" 피드백):
+  - 판: 좌우 여백 16→10, 큰 판(8칸 이상)은 안쪽 여백 6·칸 사이 2(`BoardView.metrics`), 돌은 칸의 88%(`stoneRatio`, 7칸 이하 82%, 예전 78%). 9×9에서 돌이 약 1.25배. 상점 칸에서 효과 설명을 빼고 세로를 비움(`boardW = min(폭−20, 높이−396)`).
+  - 상점 위 설명 줄: 고른 돌의 이름·등급·효과 전체(2줄). 상점 칸에는 돌·이름만.
+  - 돌을 고르면 판 위 칸에 힌트(`GameController.placementHints`, `core/hints.dart`): 금색 '+n' = 여기 두면 이 돌 효과로 바로 붙는 점수(같은 칸에 기본돌을 둘 때와 비교, `RunState.previewPlace`로 폭탄·뒤집기·흡수까지 반영), 초록 원 = 자리 조건이 맞는 칸(구석·벽·주변 라이벌 수 등 `spotCondition`). 동전·주사위는 확률이라 표시 안 함.
+  - 판 위 특수 돌 아래 칩(`effectGains`): 그 돌을 기본돌로 바꿨을 때와의 차이. 금색 +n / 주황 −n(줄 밖 탐욕돌 −15 등). 돌 말풍선도 특수 돌은 같은 '효과' 점수.
+
 ## 코드 구조
 - `lib/core/` 순수 Dart(Flutter import 금지): board, stones, relics, scoring, rival_ai, run
 - `lib/game_controller.dart` ChangeNotifier 화면 흐름(home→intro→game(+유물 시트)→settlement(끝 패널이 결과 겸함))
@@ -99,7 +105,7 @@
 - `lib/services/sfx.dart` 소리·진동 (`Fx.I.play(Snd.x)`, `Fx.I.buzz(...)`, 홈·일시정지에서 켜기/끄기 저장). 효과음은 Kenney CC0 팩(Interface Sounds · Impact Sounds · Casino Audio, kenney.nl)을 `tool/import_sfx.sh <zip 푼 폴더>`로 wav 변환 → `assets/sfx/*.wav` (2026-12-01, 직접 합성 소리가 조잡하다는 피드백). 줄 소리 12단계는 유리 종소리를 펜타토닉으로 올린 것(정산 콤보마다 한 음씩). zip은 저장소에 넣지 않음.
   - 웹에서 `MissingPluginException ... audioplayers.global` 이 나오면 옛 빌드 캐시: `.dart_tool/flutter_build/*/web_plugin_registrant.dart` 지우고 다시 빌드, 브라우저도 강력 새로고침.
 - `lib/ui/` theme(색 토큰 C), widgets(board_view, stone_view, common), screens
-- 테스트: `test/scoring_test.dart`, `test/stones_test.dart`, `test/stages_test.dart`(규칙·30스테이지 끝까지 두기), `test/scroll_test.dart`(작은 화면 4종에서 버튼까지 닿는지), `test/flow_test.dart`(한 판 끝까지 두고 정산 전에 저장되는지). 밸런스 봇 `tool/simulate.dart`(`dart run tool/simulate.dart 200`)
+- 테스트: `test/scoring_test.dart`, `test/stones_test.dart`, `test/stages_test.dart`(규칙·30스테이지 끝까지 두기), `test/scroll_test.dart`(작은 화면 4종에서 버튼까지 닿는지), `test/flow_test.dart`(한 판 끝까지 두고 정산 전에 저장되는지), `test/hints_test.dart`(돌 고를 때 판 위 힌트·효과 칩). 밸런스 봇 `tool/simulate.dart`(`dart run tool/simulate.dart 200`)
 
 ## 진행 상태 (2026-12-02, 회사 맥 워크트리 → main 병합)
 - 30스테이지(이 맥 워크트리)와 집 PC의 '결과 화면 → 끝 패널 합치기'를 병합. 충돌은 run/scoring(30스테이지 쪽 유지), main.dart(`kResultMinH` 삭제), `run_end_screen.dart` 삭제로 정리. analyze 0, 테스트 99개 통과.

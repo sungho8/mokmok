@@ -242,7 +242,8 @@ class _SettlementScreenState extends State<SettlementScreen>
       }
       // 정산 전체에서 줄이 지날수록 점점 빨라진다 (장이 바뀌어도 이어짐).
       tempo = _tempoFor(lineNo++, st);
-      fly.duration = Duration(milliseconds: (560 / max(1.0, tempo * 0.8)).round());
+      fly.duration =
+          Duration(milliseconds: (560 / max(1.0, tempo * 0.8)).round());
       relicTags = {};
 
       if (st.kind == _Kind.bonus) {

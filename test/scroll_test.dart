@@ -145,7 +145,7 @@ void main() {
         c.startStage(0);
         c.beginStage();
       });
-      await reach(t, find.text('돌 고르기'));
+      await reach(t, find.text('상점 잠금'));
       await reach(t, find.textContaining('리롤'));
     });
 

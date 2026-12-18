@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 import '../../core/board.dart';
+import '../../core/hints.dart';
 import '../../core/relics.dart';
 import '../../core/stones.dart';
 import '../../game_controller.dart';
@@ -68,8 +69,9 @@ class _GameScreenState extends State<GameScreen> {
     }
     return LayoutBuilder(builder: (context, box) {
       final h = max(box.maxHeight, kGameMinH);
+      // 판은 좌우 여백을 줄여 화면 폭을 최대한 쓴다. 세로는 위 칩·아래 상점 몫을 뺀 만큼.
       final boardW =
-          min(box.maxWidth - 32, h - 400).clamp(220.0, 400.0).toDouble();
+          min(box.maxWidth - 20, h - 396).clamp(220.0, 440.0).toDouble();
       final offer = c.relicOffer;
       return Stack(key: _stackKey, children: [
         Positioned.fill(
@@ -116,6 +118,7 @@ class _GameScreenState extends State<GameScreen> {
     final live = c.live;
     final mine = !c.busy;
     final i = _inspect;
+    final hints = c.placementHints;
     final lit = <int>{
       if (i != null) ...{
         i,
@@ -125,13 +128,14 @@ class _GameScreenState extends State<GameScreen> {
     };
     // 판 테두리 = 지금 누구 차례인지.
     const edge = 3.0;
+    const side = EdgeInsets.symmetric(horizontal: 6);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 12, 16, 16),
+      padding: const EdgeInsets.fromLTRB(10, 12, 10, 16),
       child: Column(
         children: [
-          _header(context),
+          Padding(padding: side, child: _header(context)),
           const SizedBox(height: 10),
-          _chips(live.total),
+          Padding(padding: side, child: _chips(live.total)),
           const SizedBox(height: 12),
           Stack(
             clipBehavior: Clip.none,
@@ -164,6 +168,8 @@ class _GameScreenState extends State<GameScreen> {
                   onInspect: (k) => _openInspect(k, boardW - edge * 2),
                   highlight: lit,
                   canTapCell: (k) => c.run!.canPlace(s, k),
+                  hints: hints,
+                  gains: c.effectGains,
                 ),
               ),
               if (c.busy)
@@ -177,33 +183,36 @@ class _GameScreenState extends State<GameScreen> {
             ],
           ),
           const Spacer(),
-          Stack(
-            children: [
-              Column(children: [
-                _shopHeader(),
-                const SizedBox(height: 8),
-                _slots(),
-                const SizedBox(height: 10),
-                _reroll(context),
-              ]),
-              Positioned.fill(
-                child: IgnorePointer(
-                  ignoring: !c.busy,
-                  child: AnimatedOpacity(
-                    opacity: c.busy ? 1 : 0,
-                    duration: const Duration(milliseconds: 200),
-                    child: Container(
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.82),
-                        borderRadius: BorderRadius.circular(16),
+          Padding(
+            padding: side,
+            child: Stack(
+              children: [
+                Column(children: [
+                  _shopHeader(hints),
+                  const SizedBox(height: 8),
+                  _slots(),
+                  const SizedBox(height: 10),
+                  _reroll(context),
+                ]),
+                Positioned.fill(
+                  child: IgnorePointer(
+                    ignoring: !c.busy,
+                    child: AnimatedOpacity(
+                      opacity: c.busy ? 1 : 0,
+                      duration: const Duration(milliseconds: 200),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.82),
+                          borderRadius: BorderRadius.circular(16),
+                        ),
+                        alignment: Alignment.center,
+                        child: Text('라이벌이 두는 중…', style: ts(15, c: C.rivalInk)),
                       ),
-                      alignment: Alignment.center,
-                      child: Text('라이벌이 두는 중…', style: ts(15, c: C.rivalInk)),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ],
       ),
@@ -222,7 +231,9 @@ class _GameScreenState extends State<GameScreen> {
       for (final l in mine ? live.mine : live.rival)
         if (l.line.cells.contains(i)) l
     ];
-    final gain = c.contributionOf(i);
+    // 특수 돌은 돌 아래 칩과 같은 '효과 점수', 기본돌·라이벌 돌은 그 돌의 몫.
+    final special = kind != null && kind != StoneKind.basic;
+    final gain = special ? (c.effectGains[i] ?? 0) : c.contributionOf(i);
     const w = 250.0;
     final left = (_inspectAt.dx - w / 2).clamp(8.0, screenW - w - 8);
     final below = _inspectAt.dy < screenH * 0.45;
@@ -295,6 +306,8 @@ class _GameScreenState extends State<GameScreen> {
                             : const Color(0xFFFED7AA))),
               ),
               const SizedBox(width: 6),
+              if (special)
+                Text('효과 ', style: ts(11, w: FontWeight.w400, c: C.nightText)),
               Text(
                   gain == 0
                       ? '±0'
@@ -456,17 +469,74 @@ class _GameScreenState extends State<GameScreen> {
     );
   }
 
-  Widget _shopHeader() {
+  /// 상점 위 설명 줄: 고른 돌의 이름·효과 전체, 판 위 표시가 뭔지.
+  Widget _shopHeader(Map<int, CellHint> hints) {
     final s = c.stage!;
     final lockedDisabled = s.inMultiPlacement || c.busy;
+    final d = stoneDefs[s.inMultiPlacement ? s.placing! : s.selectedKind]!;
+    final fires = hints.values.any((h) => h.fires);
+    final spots = hints.values.any((h) => !h.fires);
+    final where = d.kind == StoneKind.basic || d.placements > 1
+        ? null
+        : hints.isEmpty
+            ? '지금은 바로 효과가 나는 칸이 없어요'
+            : null;
     return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('돌 고르기', style: ts(15, w: FontWeight.w800)),
+        Expanded(
+          child: ConstrainedBox(
+            // 설명이 한 줄이든 두 줄이든 상점 위치가 덜 흔들리게 최소 높이만 잡는다.
+            constraints: const BoxConstraints(minHeight: 72),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text.rich(
+                  TextSpan(children: [
+                    TextSpan(text: d.name, style: ts(15, w: FontWeight.w800)),
+                    TextSpan(
+                        text: s.inMultiPlacement
+                            ? '  ${s.pending}개 더 두기'
+                            : '  ${C.tierName(d.tier)}',
+                        style: ts(12,
+                            c: s.inMultiPlacement
+                                ? C.primaryInk
+                                : C.tier[d.tier]!)),
+                  ]),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+                const SizedBox(height: 2),
+                Text(d.effect,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: ts(13, w: FontWeight.w400, c: C.text, h: 1.3)),
+                const SizedBox(height: 4),
+                if (fires || spots || where != null)
+                  Row(children: [
+                    if (fires) ...[
+                      _legendChip(true),
+                      const SizedBox(width: 4),
+                      Text('바로 붙는 점수',
+                          style: ts(11, w: FontWeight.w400, c: C.muted)),
+                      const SizedBox(width: 10),
+                    ],
+                    if (spots) ...[
+                      _legendChip(false),
+                      const SizedBox(width: 4),
+                      Text('조건 맞는 칸',
+                          style: ts(11, w: FontWeight.w400, c: C.muted)),
+                    ],
+                    if (where != null)
+                      Text(where,
+                          style: ts(11, w: FontWeight.w400, c: C.muted)),
+                  ]),
+              ],
+            ),
+          ),
+        ),
         const SizedBox(width: 8),
-        if (s.inMultiPlacement)
-          Text('${stoneDefs[s.placing]!.name}: ${s.pending}개 더',
-              style: ts(12, c: C.primaryInk)),
-        const Spacer(),
         Opacity(
           opacity: lockedDisabled ? 0.4 : 1,
           child: Material(
@@ -492,6 +562,18 @@ class _GameScreenState extends State<GameScreen> {
       ],
     );
   }
+
+  Widget _legendChip(bool fires) => Container(
+        width: 12,
+        height: 12,
+        decoration: fires
+            ? BoxDecoration(
+                color: C.gold, borderRadius: BorderRadius.circular(3))
+            : BoxDecoration(
+                shape: BoxShape.circle,
+                color: C.primary.withValues(alpha: 0.2),
+                border: Border.all(color: C.primary, width: 1.5)),
+      );
 
   Widget _slots() {
     final s = c.stage!;
@@ -539,18 +621,10 @@ class _GameScreenState extends State<GameScreen> {
                     child: TierDots(d.tier),
                   )),
               const SizedBox(height: 4),
-              StoneView(kind: kind, size: 34, cut: C.surface),
+              StoneView(kind: kind, size: 36, cut: C.surface),
               const SizedBox(height: 6),
-              Text(d.name, style: ts(14)),
-              const SizedBox(height: 2),
-              SizedBox(
-                height: 30,
-                child: Text(d.effect,
-                    textAlign: TextAlign.center,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: ts(11, w: FontWeight.w400, c: C.muted, h: 1.35)),
-              ),
+              Text(d.name,
+                  maxLines: 1, overflow: TextOverflow.ellipsis, style: ts(14)),
             ],
           ),
         ),
@@ -581,7 +655,7 @@ class _GameScreenState extends State<GameScreen> {
                 }
               : null,
           child: SizedBox(
-            height: 50,
+            height: 46,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [

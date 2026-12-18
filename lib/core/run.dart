@@ -378,6 +378,47 @@ class RunState {
     return false;
   }
 
+  /// 미리보기: 칸 [cell](실제로 놓일 칸)에 [kind]를 뒀을 때의 판. s 는 바꾸지 않는다.
+  /// 놓을 때 정해지는 값과 놓을 때 효과(폭탄·뒤집기·흡수)까지 반영한다.
+  /// 확률로 정해지는 값(동전·주사위)은 정하지 않는다.
+  Board previewPlace(StageState s, int cell, StoneKind kind) {
+    final b = s.board.copy();
+    final counterHit = kind == StoneKind.counter && _blocksRivalFour(b, cell);
+    b.takeAsMine(cell, kind, s.turn);
+    switch (kind) {
+      case StoneKind.vanguard:
+        if (s.turn <= 3) b.tags[cell] = 1;
+      case StoneKind.snowball:
+        b.tags[cell] = s.snowballs + 1;
+      case StoneKind.patience:
+        if (s.locked && s.shopAge[s.selected] >= 3) b.tags[cell] = 1;
+      case StoneKind.lastCar:
+        if (b.isFull) b.tags[cell] = 1;
+      case StoneKind.counter:
+        if (counterHit) b.tags[cell] = 1;
+      default:
+        break;
+    }
+    switch (kind) {
+      case StoneKind.bomb:
+        final t = _bombTarget(b, cell);
+        if (t != null) b.clear(t);
+      case StoneKind.flip:
+        final x = b.xOf(cell), y = b.yOf(cell);
+        for (final (nx, ny) in b.neighbors8(x, y)) {
+          if (b.at(nx, ny) == Cell.rival) {
+            b.takeAsMine(b.indexAt(nx, ny), StoneKind.basic, s.turn);
+          }
+        }
+      case StoneKind.absorb:
+        final t = _bombTarget(b, cell);
+        if (t != null) b.takeAsMine(t, StoneKind.basic, s.turn);
+      default:
+        break;
+    }
+    return b;
+  }
+
   /// 내 돌 두기. 둘 수 없는 칸이면 null.
   PlaceOutcome? place(StageState s, int cell) {
     final b = s.board;

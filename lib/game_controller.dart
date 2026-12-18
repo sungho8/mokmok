@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'core/board.dart';
+import 'core/hints.dart';
 import 'core/relics.dart';
 import 'core/rival_ai.dart';
 import 'core/run.dart';
@@ -126,6 +127,69 @@ class GameController extends ChangeNotifier {
     final without = Scorer.score(b, run!.relics,
         target: s.target, rerollsLeft: s.rerollsLeft);
     return live.total - without.total;
+  }
+
+  int _scoreOf(StageState s, Board b) =>
+      Scorer.score(b, run!.relics, target: s.target, rerollsLeft: s.rerollsLeft)
+          .total;
+
+  Object? _hintKey;
+  Map<int, CellHint> _hints = const {};
+
+  /// 고른 돌을 어디에 두면 효과가 나는지 (칸 → 힌트). 내 차례에만.
+  /// 금색 = 지금 두면 이 돌 효과로 바로 붙는 점수 (기본돌을 둘 때와 비교).
+  /// 초록 = 자리 조건은 맞음 (줄이 생기면 발동).
+  Map<int, CellHint> get placementHints {
+    final s = stage;
+    if (s == null || _locked || s.inMultiPlacement) return const {};
+    final kind = s.selectedKind;
+    if (kind == StoneKind.basic || stoneDefs[kind]!.placements > 1) {
+      return const {};
+    }
+    final b = s.board;
+    final key = Object.hash(
+        kind,
+        s.turn,
+        s.locked,
+        s.selected,
+        run!.relics.length,
+        Object.hashAll(b.cells),
+        Object.hashAll(b.kinds.values));
+    if (key == _hintKey) return _hints;
+    final out = <int, CellHint>{};
+    final seen = <int>{};
+    for (var k = 0; k < b.cells.length; k++) {
+      if (!run!.canPlace(s, k)) continue;
+      final t = run!.targetCell(s, k);
+      if (!seen.add(t)) continue;
+      final gain = _scoreOf(s, run!.previewPlace(s, t, kind)) -
+          _scoreOf(s, run!.previewPlace(s, t, StoneKind.basic));
+      if (gain > 0) {
+        out[t] = CellHint('+$gain', fires: true);
+        continue;
+      }
+      final cond = b.cells[t] == Cell.empty ? spotCondition(b, t, kind) : null;
+      if (cond != null) out[t] = CellHint(cond);
+    }
+    _hintKey = key;
+    return _hints = out;
+  }
+
+  /// 판 위 특수 돌마다 지금 효과로 더해지는(빠지는) 점수. 0 이면 빠진다.
+  /// (그 돌을 기본돌로 바꿨을 때와의 차이)
+  Map<int, int> get effectGains {
+    final s = stage;
+    if (s == null) return const {};
+    final b = s.board;
+    final now = live.total;
+    final out = <int, int>{};
+    for (final e in b.kinds.entries) {
+      if (e.value == StoneKind.basic || b.cells[e.key] != Cell.mine) continue;
+      final plain = b.copy()..kinds[e.key] = StoneKind.basic;
+      final d = now - _scoreOf(s, plain);
+      if (d != 0) out[e.key] = d;
+    }
+    return out;
   }
 
   RoundResult _score(StageState s) => Scorer.score(s.board, run!.relics,
