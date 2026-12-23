@@ -623,7 +623,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             Fx.I.play(Snd.tap);
             c.dailyDone
                 ? showDailyResult(context, c)
-                : _afterTutorial(c.startDaily);
+                : _afterTutorial(c.openDaily);
           },
           child: DailyCard(c: c),
         ),

@@ -20,7 +20,7 @@
 - 코드: `~/Documents/mokmok` (이 폴더). Git 원격 `https://github.com/sungho8/mokmok.git`, `main` 브랜치에 바로 푸시.
   - **sungho8 개인 GitHub 계정** 사용. 개인 노트북에서는 `gh` 로그인(sungho8) + `gh auth setup-git`으로 HTTPS 인증. 에그스쿨 회사 계정(`englishegg`) 사용 금지.
   - (회사 노트북에서는 SSH 별칭 `git@github-sungho8:sungho8/mokmok.git`을 썼음)
-- 개발 환경: Flutter 3.50.1. Android는 Gradle 9.3.1 / AGP 9.1.1 이상 필요(Flutter 3.50 최소 버전). 첫 Android 빌드는 Gradle 받느라 6분 이상 걸림.
+- 개발 환경: **Flutter 3.44.9** (`.fvmrc`, FVM. 2026-12-23 사용자 요청으로 3.50.1에서 낮춤). Android는 Gradle 9.3.1 / AGP 9.1.1로 맞춰져 있음. 첫 Android 빌드는 Gradle 받느라 6분 이상 걸림.
 - 호스팅: Firebase 프로젝트 `mokmok-proto` → https://mokmok-proto.web.app (Firebase CLI 로그인 계정: 개인 gmail. 배포가 "Failed to get Firebase project"로 실패하면 토큰 만료 → 사용자가 `firebase login --reauth`)
   - 배포: `flutter build web --release && firebase deploy --only hosting`
   - 테스트용: `?stage=2` 처럼 붙이면 모든 스테이지가 열리고 그 스테이지를 바로 시작 (앱은 `--dart-define=STAGE=30`)
@@ -32,7 +32,7 @@
 - 줄 점수 = (기본 + 덧셈) × 곱셈들. 덧셈 먼저, 곱셈 나중.
 - 라운드 점수 = 내 줄 합 − 라이벌 줄 합. 판이 가득 차면 끝.
 - 상점: 3칸 중 1개 무료 선택. 덱 없음, 기본돌 강제 없음. 잠금 = 상점 전체 고정(고른 칸만 새로 채움).
-- 골드 없음 → 리롤은 광고 시청(스테이지당 3회). 프로토타입은 광고 자리만 있고 즉시 리롤.
+- 골드 없음 → 리롤은 스테이지당 3회 무료(2026-12-23 광고 표시 뺌. 광고를 실제로 붙일 때 다시 정함).
 - 돌 디자인: 모양 = 줄 조건(원=모든 줄, 삼각=3목, 사각=4목, 오각=5목), 점선 = 라이벌 돌 위/주변 조건, 겹친 원 = 쌍돌/삼돌, 폭탄 아이콘. 스킨=얼굴, 특성=모양·색, 임팩트=모션.
 - 디자인: 플랫(D안), Pretendard, 흰 배경(+다크모드 예정), 메인 그린 #34D399, 라이벌 주황 #FB923C. 상단 칩: 내 차례 / 남은 칸 / 예상 점수.
 - **(2026-12-01 변경) 런 구조 폐지 → 스테이지 = 독립된 한 판.** 유물은 판 안에서만 유지, 판이 끝나면 사라짐.
@@ -57,7 +57,7 @@
   - 상점 등급 확률은 `tierOddsFor` (1·2·3 기존 값, 10·20·30 기준점 사이 보간, 30 = 28/32/25/15).
 - 목표 점수는 `dart run tool/simulate.dart 600` (높은 등급 돌을 먼저 고르고 유물은 예상 점수 기준, 스테이지 N은 해금 4×(N−1)종)으로 봇 통과율이 1스테이지 90% → 30스테이지 45%(보스 −8%p)가 되게 잡음. 범위만: `dart run tool/simulate.dart 300 11 20`.
   - 목표: 150 150 220 120 240 160 320 180 220 330 / 90 130 90 90 70 200 100 80 170 120 / 80 100 50 70 110 220 280 130 90 250.
-  - **라이벌이 여럿인 스테이지는 내 줄이 잘 안 생겨서 목표 숫자가 오히려 작음** (10스테이지 330 → 11스테이지 90). 숫자가 커지는 맛을 원하면 '내 줄 배율'(라이벌 2개 ×2 등) 같은 보정이 필요. 사용자 판단 대기.
+  - 라이벌이 여럿인 스테이지는 목표 숫자가 오히려 작아지던 문제 → **판 배율**(`pointScale`, 11스테이지부터 ×4, 21스테이지부터 ×8)을 내 줄·보너스·라이벌 줄·목표에 똑같이 곱해 해결 (난이도는 그대로, 2026-12-23).
   - 1~3스테이지 목표도 새 곡선으로 바뀜 (130/280/620 → 150/150/220).
   - 봇은 조건부 돌의 조건을 안 맞춰서 실제보다 낮게 나옴.
 - 오목 순혈은 5목 계획 없이 고르면 점수가 거의 0이 됨 (고위험 유물). 의도대로인지 플레이로 확인 필요.
@@ -107,9 +107,20 @@
 - `lib/ui/` theme(색 토큰 C), widgets(board_view, stone_view, common), screens
 - 테스트: `test/scoring_test.dart`, `test/stones_test.dart`, `test/stages_test.dart`(규칙·30스테이지 끝까지 두기), `test/scroll_test.dart`(작은 화면 4종에서 버튼까지 닿는지), `test/flow_test.dart`(한 판 끝까지 두고 정산 전에 저장되는지), `test/hints_test.dart`(돌 고를 때 판 위 힌트·효과 칩). 밸런스 봇 `tool/simulate.dart`(`dart run tool/simulate.dart 200`)
 
+## 오늘의 판 · 랭킹 · 공유 (2026-12-23)
+- **오늘의 판**(`core/daily.dart`): 1회차 = 2026-12-23. 날짜에서 시드를 만들고 `RunState(fair: true)`가 수마다 따로 난수를 써서 모두 같은 판·상점·유물·라이벌을 받는다. 난수는 `SeededRandom`(곱셈 없는 xorshift32, 웹과 앱 결과가 같음). **`core/seeded.dart`·상점·라이벌 규칙을 바꾸면 그날 판이 달라지니** `daily_test.dart` 기준값을 확인할 것.
+- 돌은 모두 열린 상태, 급수 영향 없음. **하루 첫 판만 기록**, 다시 두면 '연습'. 행동 기록(`dailyLog`)을 저장해 껐다 켜도 같은 자리부터 이어 둔다.
+- **랭킹**(`services/rank_service.dart`): 익명 로그인 + Firestore REST. `--dart-define=FIREBASE_API_KEY=` 없으면 칸이 통째로 숨는다. '올리기'를 누르기 전에는 아무것도 보내지 않음. 규칙은 `firestore.rules`. 점수는 기기에서 계산해 올리므로 조작을 완전히 막지는 못한다.
+  - 켜는 순서: Firebase 웹 앱 등록 → 익명 로그인 켜기 → Firestore 만들기 → `firebase deploy --only firestore:rules` → 키를 넣어 빌드. **아직 하지 않음** (2026-12-24 기준 Firestore API 꺼져 있음, 웹 앱 없음).
+- **공유**(`services/share_service.dart`): 결과 그림 + 글. 주소는 `kPlayUrl`.
+- **글자**: 화면 문구는 전부 `L('한국어', 'English')`(`core/lang.dart`), 기기 언어로 정함. `english_test.dart`가 한글이 남았는지 검사.
+- **목목이**: `widgets/mok_character.dart`의 `MokPainter`/`MokBuddy`(머리띠 색 = 급수, 표정 여러 개). 라이벌·보스도 같은 그림에 색만 다름.
+- 폭탄이 없앤 칸은 바로 다음 라이벌 차례에 되찾지 못함(`guarded`, 방패 표시). 정산은 최대 15초 안쪽(작은 줄은 빠르게, 큰 줄 3개만 크게).
+- 화면 그림: `flutter test tool/preview --update-goldens` → `tool/preview/out/` (저장소에 안 올림).
+
 ## 진행 상태 (2026-12-02, 회사 맥 워크트리 → main 병합)
 - 30스테이지(이 맥 워크트리)와 집 PC의 '결과 화면 → 끝 패널 합치기'를 병합. 충돌은 run/scoring(30스테이지 쪽 유지), main.dart(`kResultMinH` 삭제), `run_end_screen.dart` 삭제로 정리. analyze 0, 테스트 99개 통과.
-- 이 맥은 Flutter 3.44.9 (`~/fvm/default`), 집 PC는 3.50.1. pubspec.lock 은 `flutter >=3.44.0` 이라 둘 다 빌드됨.
+- (그때) 이 맥은 Flutter 3.44.9, 집 PC는 3.50.1. 2026-12-23부터 `.fvmrc`로 3.44.9 고정 — 집 PC는 `fvm install` 필요.
 
 ## 진행 상태 (2026-12-01, 개인 노트북 `main`)
 - 커밋·푸시·배포 모두 최신 (`main` = origin = https://mokmok-proto.web.app). 미커밋 변경 없음.
@@ -126,5 +137,5 @@
 ## 다음 할 일 (Notion 18장 로드맵과 같음)
 - 1단계 플레이 검증: (사운드·햅틱, 정산 v2, 정산 끝 패널 + 결과 화면 합치기 완료) → (별점 저장 완료) → 플레이 기록(판 시간 등) → 지인 테스트 3~5명
 - 2단계 빌드 깊이: (돌 50종·유물 36종·길게 눌러 효과 보기·목표 재조정 완료) → 유물 등급 재설계, 돌·유물 밸런스 플레이 확인
-- 3단계 스테이지 확장: (30스테이지·중력·이끼·좌우 연결·금수·라이벌 2~3개+감점 배율 완료) → 다수 라이벌 스테이지 점수 보정 여부, 스테이지 플레이 확인
-- 4단계 출시 준비: 튜토리얼, 다크모드, 실제 광고·광고 제거 결제, 스토어 자산·상표, TestFlight/Play 내부 테스트
+- 3단계 스테이지 확장: (30스테이지·중력·이끼·좌우 연결·금수·라이벌 2~3개+감점 배율 완료) → (판 배율로 점수 보정 완료) → 스테이지 플레이 확인
+- 4단계 출시 준비: (튜토리얼·영어·오늘의 판·공유 완료, 랭킹은 서버 켜기 남음) → 다크모드, 실제 광고·광고 제거 결제, 스토어 자산·상표, TestFlight/Play 내부 테스트

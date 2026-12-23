@@ -419,10 +419,11 @@ class _GameScreenState extends State<GameScreen> {
                       child: Text(
                           [
                             if (!relicsDone) L('유물까지 $left수', 'Relic in $left'),
-                            L('남은 칸 ${c.remainingCells}',
-                                '${c.remainingCells} cells left'),
-                            if (s.def.featureLabel.isNotEmpty)
-                              s.def.featureLabel,
+                            // 특징이 있는 판은 자리가 좁아 남은 칸 대신 특징을.
+                            s.def.featureLabel.isNotEmpty
+                                ? s.def.featureLabel
+                                : L('남은 칸 ${c.remainingCells}',
+                                    '${c.remainingCells} cells left'),
                           ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,

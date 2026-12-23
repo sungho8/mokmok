@@ -194,6 +194,31 @@ void main() {
       await reach(t, find.text('글로 복사하기'));
     });
 
+    for (final mode in [PlayMode.daily, PlayMode.practice]) {
+      testWidgets('오늘의 판 끝 화면 ${mode.name} $tag', (t) async {
+        await pumpApp(t, size, (c) {
+          c.demoSettlement(fail: false);
+          c.puzzle = c.todayPuzzle;
+          c.mode = mode;
+          c.progress.finishDaily(
+              day: c.today,
+              score: 322,
+              stars: 3,
+              bestLine: 78,
+              board: 'm' * 36,
+              boardWidth: 6);
+        });
+        await t.tapAt(Offset(size.width / 2, size.height / 3));
+        for (var i = 0; i < 40; i++) {
+          await t.pump(const Duration(milliseconds: 100));
+        }
+        expect(find.text('결과 공유하기').evaluate().length,
+            mode == PlayMode.daily ? 1 : 0);
+        await reach(t, find.text('정산 다시 보기'));
+        await reach(t, find.text('홈으로'));
+      });
+    }
+
     testWidgets('게임 $tag', (t) async {
       await pumpApp(t, size, (c) {
         c.startStage(0);

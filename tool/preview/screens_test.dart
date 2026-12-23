@@ -7,6 +7,7 @@ import 'package:mokmok/core/board.dart';
 import 'package:mokmok/core/stones.dart';
 import 'package:mokmok/game_controller.dart';
 import 'package:mokmok/main.dart';
+import 'package:mokmok/services/rank_service.dart';
 import 'package:mokmok/services/storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -42,6 +43,54 @@ void main() {
     await t.pump(const Duration(seconds: 3));
   }
 
+  void done(GameController c) {
+    c.progress.finishDaily(
+        day: c.today,
+        score: 1284,
+        stars: 3,
+        bestLine: 240,
+        board: 'mmrmmrmrmMMMMMrmmrmrmrmmmrmrrmmxmrmmrmrmmmrmrrmmr',
+        boardWidth: 7);
+    c.progress.dailyStreak = 4;
+    c.progress.dailyMaxStreak = 6;
+    RankService.I = _FakeRank();
+  }
+
+  Future<void> daily(WidgetTester t, String name, {bool share = false}) async {
+    t.view.physicalSize = const Size(780, 1688);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    SharedPreferences.setMockInitialValues({'tutorialDone': true});
+    final c = GameController(await Progress.load());
+    done(c);
+    await t.pumpWidget(MokMokApp(controller: c));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.byKey(const ValueKey('daily')));
+    for (var i = 0; i < 20; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    if (share) {
+      await t.tap(find.text('결과 공유하기'));
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
+    }
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('out/$name.png'));
+    await t.pumpWidget(const SizedBox());
+    await t.pump(const Duration(seconds: 31));
+  }
+
+  testWidgets('daily_result', (t) => daily(t, 'daily_result'));
+  testWidgets('daily_share', (t) => daily(t, 'daily_share', share: true));
+  testWidgets(
+      'daily_end',
+      (t) => shot(t, 'daily_end', (c) {
+            c.demoSettlement(fail: false);
+            c.puzzle = c.todayPuzzle;
+            c.mode = PlayMode.daily;
+            done(c);
+          }, ms: 17000));
   testWidgets('tutorial', (t) => shot(t, 'tutorial', (c) => c.openTutorial()));
   testWidgets(
       'intro_daily', (t) => shot(t, 'intro_daily', (c) => c.startDaily()));
@@ -85,4 +134,19 @@ void main() {
             c.progress.rank = 14;
             c.mapSeen = 4;
           }));
+}
+
+class _FakeRank extends RankService {
+  _FakeRank() : super(apiKey: 'x');
+  @override
+  int get submittedDay => name == null ? 0 : 99999;
+  @override
+  Future<RankBoard> board(int day, {int? myScore, int limit = 20}) async =>
+      const RankBoard([
+        RankEntry('돌부처', 2410, 3),
+        RankEntry('오목왕', 1890, 3),
+        RankEntry('나무늘보', 1284, 3, me: true),
+        RankEntry('Mika', 960, 2),
+        RankEntry('초코', 410, 1),
+      ], mine: 3, total: 27);
 }

@@ -257,6 +257,13 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 홈에서 오늘의 판을 누르면: 두다 만 판은 시작 화면 없이 바로 이어 둔다.
+  void openDaily() {
+    final resume = dailyStarted;
+    startDaily();
+    if (resume && mode == PlayMode.daily) beginStage();
+  }
+
   VoidCallback? _afterTutorial;
 
   /// 첫 판 안내. 끝나면 [then], 없으면 홈으로.

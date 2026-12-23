@@ -66,8 +66,8 @@ void main() {
 
     final b = await fresh();
     expect(b.dailyStarted, isTrue);
-    b.startDaily();
-    b.beginStage();
+    b.openDaily(); // 시작 화면 없이 바로 판으로
+    expect(b.screen, Screen.game);
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(snap(b), before);
     expect(b.relicOffer, a.relicOffer);

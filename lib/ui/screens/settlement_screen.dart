@@ -1350,7 +1350,7 @@ class _SettlementScreenState extends State<SettlementScreen>
             style: ts(14, w: FontWeight.w700, c: const Color(0xFF6EE7B7))),
         const SizedBox(height: 10),
         SizedBox(
-          height: 104,
+          height: 112,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             crossAxisAlignment: CrossAxisAlignment.end,
