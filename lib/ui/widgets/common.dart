@@ -1,3 +1,4 @@
+import '../../core/lang.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -160,11 +161,19 @@ class FxToggles extends StatelessWidget {
     return ListenableBuilder(
       listenable: Fx.I,
       builder: (context, _) => Row(mainAxisSize: MainAxisSize.min, children: [
-        _btn(Fx.I.sound ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-            Fx.I.sound ? '소리 끄기' : '소리 켜기', Fx.I.sound, Fx.I.toggleSound),
+        _btn(
+            Fx.I.sound ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+            Fx.I.sound ? L('소리 끄기', 'Sound off') : L('소리 켜기', 'Sound on'),
+            Fx.I.sound,
+            Fx.I.toggleSound),
         const SizedBox(width: 8),
-        _btn(Fx.I.haptics ? Icons.vibration_rounded : Icons.mobile_off_rounded,
-            Fx.I.haptics ? '진동 끄기' : '진동 켜기', Fx.I.haptics, Fx.I.toggleHaptics),
+        _btn(
+            Fx.I.haptics ? Icons.vibration_rounded : Icons.mobile_off_rounded,
+            Fx.I.haptics
+                ? L('진동 끄기', 'Vibration off')
+                : L('진동 켜기', 'Vibration on'),
+            Fx.I.haptics,
+            Fx.I.toggleHaptics),
       ]),
     );
   }

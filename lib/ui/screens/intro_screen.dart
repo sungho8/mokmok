@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../core/lang.dart';
 import '../../core/run.dart';
 import '../../game_controller.dart';
 import '../../services/sfx.dart';
@@ -16,7 +17,7 @@ class IntroScreen extends StatelessWidget {
     final run = c.run!;
     final def = run.stageDef;
     final target = targetFor(def, run.rank);
-    final notes = stageNotes(def);
+    final notes = _notes(def);
     // 시작 버튼은 늘 아래에 보이고, 내용이 넘치면 위쪽만 스크롤.
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -63,9 +64,25 @@ class IntroScreen extends StatelessWidget {
     );
   }
 
+  List<StageNote> _notes(StageDef def) => !c.isDaily
+      ? stageNotes(def)
+      : [
+          c.mode == PlayMode.practice
+              ? StageNote(
+                  L('연습', 'Practice'),
+                  L('오늘 기록은 이미 남았어요. 마음껏 두세요',
+                      "Today's result is already saved"))
+              : StageNote(
+                  L('모두 같은 판', 'Same board for everyone'),
+                  L('돌과 라이벌까지 모두 같아요. 첫 판만 기록돼요',
+                      'Same stones, same rival. Only your first run counts')),
+          for (final n in stageNotes(def)) StageNote(n.title, n.desc),
+        ];
+
   Widget _banner(StageDef def, int rank, int target) {
-    final stars = c.progress.starsOf(def.number);
-    final best = c.progress.bestScores[def.number];
+    final daily = c.isDaily;
+    final stars = daily ? 0 : c.progress.starsOf(def.number);
+    final best = daily ? null : c.progress.bestScores[def.number];
     return Container(
       color: C.night,
       padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
@@ -74,7 +91,7 @@ class IntroScreen extends StatelessWidget {
         children: [
           Row(children: [
             Semantics(
-              label: '뒤로',
+              label: L('뒤로', 'Back'),
               button: true,
               child: Material(
                 color: Colors.white.withValues(alpha: 0.1),
@@ -90,9 +107,10 @@ class IntroScreen extends StatelessWidget {
               ),
             ),
             const Spacer(),
-            _chip(rankLabel(rank), const Color(0xFFA7F3D0),
-                C.primary.withValues(alpha: 0.16)),
-            if (def.boss) ...[
+            if (!daily)
+              _chip(rankLabel(rank), const Color(0xFFA7F3D0),
+                  C.primary.withValues(alpha: 0.16)),
+            if (def.boss && !daily) ...[
               const SizedBox(width: 6),
               _chip('BOSS', Colors.white, C.rivalInk),
             ],
@@ -101,7 +119,10 @@ class IntroScreen extends StatelessWidget {
           _Rise(
             delay: 40,
             child: Row(children: [
-              _Medal(number: def.number, boss: def.boss),
+              _Medal(
+                  label: daily ? 'DAILY' : 'STAGE',
+                  number: daily ? c.puzzle!.day : def.number,
+                  boss: def.boss && !daily),
               const SizedBox(width: 16),
               Expanded(
                 child: Text(def.shapeLabel,
@@ -123,14 +144,14 @@ class IntroScreen extends StatelessWidget {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('목표 점수',
+                    Text(L('목표 점수', 'Goal'),
                         style: ts(12, w: FontWeight.w400, c: C.nightText)),
                     Text('$target',
                         style: ts(32,
                             w: FontWeight.w800, c: Colors.white, h: 1.1)),
                     if (best != null) ...[
                       const SizedBox(height: 2),
-                      Text('내 최고 $best점',
+                      Text(L('내 최고 $best점', 'My best $best'),
                           style: ts(12, c: const Color(0xFFFDE68A))),
                     ],
                   ],
@@ -196,18 +217,27 @@ class IntroScreen extends StatelessWidget {
         );
     return Column(children: [
       Row(children: [
-        Expanded(child: tile('판', '${b.width}×${b.height}')),
+        Expanded(child: tile(L('판', 'Board'), '${b.width}×${b.height}')),
         const SizedBox(width: 8),
         Expanded(
-            child: tile('라이벌', '${def.rivalPerTurn}명 · ${def.strengthLabel}',
+            child: tile(
+                L('라이벌', 'Rival'),
+                L('${def.rivalPerTurn}명 · ${def.strengthLabel}',
+                    '${def.rivalPerTurn} · ${def.strengthLabel}'),
                 rival: true)),
       ]),
       const SizedBox(height: 8),
       Row(children: [
-        Expanded(child: tile('상점', '${def.shopSize}칸')),
+        Expanded(
+            child: tile(L('상점', 'Shop'),
+                L('${def.shopSize}칸', '${def.shopSize} stones'))),
         const SizedBox(width: 8),
         Expanded(
-            child: tile('리롤', def.rerolls == 0 ? '없음' : '${def.rerolls}회')),
+            child: tile(
+                L('리롤', 'Reroll'),
+                def.rerolls == 0
+                    ? L('없음', 'None')
+                    : L('${def.rerolls}회', '${def.rerolls}'))),
       ]),
     ]);
   }
@@ -231,7 +261,7 @@ class IntroScreen extends StatelessWidget {
               color: fresh ? C.rivalInk : C.border,
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Text(fresh ? 'NEW' : '규칙',
+            child: Text(fresh ? 'NEW' : L('규칙', 'Rule'),
                 style: ts(11,
                     w: FontWeight.w800, c: fresh ? Colors.white : C.muted)),
           ),
@@ -255,7 +285,8 @@ class IntroScreen extends StatelessWidget {
 
 /// 스테이지 번호 배지.
 class _Medal extends StatelessWidget {
-  const _Medal({required this.number, required this.boss});
+  const _Medal({required this.label, required this.number, required this.boss});
+  final String label;
   final int number;
   final bool boss;
 
@@ -281,7 +312,7 @@ class _Medal extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Text('STAGE',
+            Text(label,
                 style:
                     ts(10, w: FontWeight.w800, c: ink.withValues(alpha: 0.75))),
             Text('$number',
@@ -378,7 +409,7 @@ class _StartButtonState extends State<_StartButton>
                 const Icon(Icons.play_arrow_rounded,
                     size: 26, color: Color(0xFF064E3B)),
                 const SizedBox(width: 6),
-                Text('시작',
+                Text(L('시작', 'Start'),
                     style:
                         ts(20, w: FontWeight.w800, c: const Color(0xFF064E3B))),
               ],

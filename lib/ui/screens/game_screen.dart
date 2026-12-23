@@ -4,13 +4,16 @@ import 'package:flutter/material.dart';
 
 import '../../core/board.dart';
 import '../../core/hints.dart';
+import '../../core/lang.dart';
 import '../../core/relics.dart';
+import '../../core/run.dart';
 import '../../core/stones.dart';
 import '../../game_controller.dart';
 import '../../services/sfx.dart';
 import '../theme.dart';
 import '../widgets/board_view.dart';
 import '../widgets/common.dart';
+import '../widgets/mok_character.dart';
 import '../widgets/relic_view.dart';
 import '../widgets/stone_card.dart';
 import '../widgets/stone_view.dart';
@@ -27,8 +30,6 @@ class GameScreen extends StatefulWidget {
 const kGameMinH = 640.0;
 
 class _GameScreenState extends State<GameScreen> {
-  bool _toldAboutAd = false;
-
   final _stackKey = GlobalKey();
   final _boardKey = GlobalKey();
 
@@ -135,7 +136,9 @@ class _GameScreenState extends State<GameScreen> {
         children: [
           Padding(padding: side, child: _header(context)),
           const SizedBox(height: 10),
-          Padding(padding: side, child: _chips(live.total)),
+          Padding(
+              padding: side,
+              child: _ScoreBar(total: live.total, target: s.target)),
           const SizedBox(height: 12),
           Stack(
             clipBehavior: Clip.none,
@@ -170,6 +173,7 @@ class _GameScreenState extends State<GameScreen> {
                   canTapCell: (k) => c.run!.canPlace(s, k),
                   hints: hints,
                   gains: c.effectGains,
+                  guarded: s.guarded,
                 ),
               ),
               if (c.busy)
@@ -206,7 +210,17 @@ class _GameScreenState extends State<GameScreen> {
                           borderRadius: BorderRadius.circular(16),
                         ),
                         alignment: Alignment.center,
-                        child: Text('라이벌이 두는 중…', style: ts(15, c: C.rivalInk)),
+                        child: Row(mainAxisSize: MainAxisSize.min, children: [
+                          const MokBuddy(
+                              size: 44,
+                              skin: MokSkin.rival,
+                              mood: MokMood.angry,
+                              band: null,
+                              shadow: false),
+                          const SizedBox(width: 8),
+                          Text(L('라이벌이 두는 중…', 'Rival is playing…'),
+                              style: ts(15, c: C.rivalInk)),
+                        ]),
                       ),
                     ),
                   ),
@@ -263,7 +277,7 @@ class _GameScreenState extends State<GameScreen> {
                 cut: C.night),
             const SizedBox(width: 8),
             Expanded(
-              child: Text(d?.name ?? '라이벌 돌',
+              child: Text(d?.name ?? L('라이벌 돌', 'Rival stone'),
                   style: ts(16, w: FontWeight.w800, c: Colors.white)),
             ),
             if (d != null)
@@ -279,8 +293,8 @@ class _GameScreenState extends State<GameScreen> {
           const SizedBox(height: 6),
           Text(
               d?.effect ??
-                  '라이벌 줄에 들어가면 그만큼 감점돼요'
-                      '${s.board.rivalScale < 1 ? ' (×${s.def.rivalScale.toString().replaceFirst(RegExp(r'\.?0+$'), '')})' : ''}',
+                  L('라이벌 줄에 들어가면 그만큼 감점돼요',
+                      'Rival rows are subtracted from your score'),
               style: ts(13, w: FontWeight.w400, c: C.nightText, h: 1.45)),
           const SizedBox(height: 8),
           Container(
@@ -293,9 +307,10 @@ class _GameScreenState extends State<GameScreen> {
               Expanded(
                 child: Text(
                     lines.isEmpty
-                        ? '아직 줄 없음'
+                        ? L('아직 줄 없음', 'No row yet')
                         : lines
-                            .map((l) => '${l.line.length}목 ${l.total}점')
+                            .map((l) => L('${l.line.length}목 ${l.total}점',
+                                '${l.line.length}-row ${l.total}'))
                             .join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -307,7 +322,8 @@ class _GameScreenState extends State<GameScreen> {
               ),
               const SizedBox(width: 6),
               if (special)
-                Text('효과 ', style: ts(11, w: FontWeight.w400, c: C.nightText)),
+                Text(L('효과 ', 'Effect '),
+                    style: ts(11, w: FontWeight.w400, c: C.nightText)),
               Text(
                   gain == 0
                       ? '±0'
@@ -369,12 +385,18 @@ class _GameScreenState extends State<GameScreen> {
       height: 48,
       child: Row(
         children: [
-          _squareButton(Icons.pause_rounded, '일시정지', () => _pause(context)),
+          _squareButton(
+              Icons.pause_rounded, L('일시정지', 'Paused'), () => _pause(context)),
           Expanded(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Text('스테이지 ${s.def.number}', style: ts(17, w: FontWeight.w800)),
+                Text(
+                    c.isDaily
+                        ? L('오늘의 판 #${c.puzzle!.day}',
+                            'Daily #${c.puzzle!.day}')
+                        : L('스테이지 ${s.def.number}', 'Stage ${s.def.number}'),
+                    style: ts(17, w: FontWeight.w800)),
                 const SizedBox(height: 3),
                 Row(
                   mainAxisAlignment: MainAxisAlignment.center,
@@ -396,8 +418,9 @@ class _GameScreenState extends State<GameScreen> {
                     Flexible(
                       child: Text(
                           [
-                            if (!relicsDone) '유물까지 $left수',
-                            '남은 칸 ${c.remainingCells}',
+                            if (!relicsDone) L('유물까지 $left수', 'Relic in $left'),
+                            L('남은 칸 ${c.remainingCells}',
+                                '${c.remainingCells} cells left'),
                             if (s.def.featureLabel.isNotEmpty)
                               s.def.featureLabel,
                           ].join(' · '),
@@ -420,8 +443,9 @@ class _GameScreenState extends State<GameScreen> {
                 padding:
                     const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
                 child: Row(children: [
-                  const Icon(Icons.star_rounded, size: 20, color: C.gold),
-                  const SizedBox(width: 4),
+                  const Icon(Icons.auto_awesome_rounded,
+                      size: 18, color: Color(0xFFA855F7)),
+                  const SizedBox(width: 5),
                   Text('${c.run!.relics.length}', style: ts(14)),
                 ]),
               ),
@@ -448,27 +472,6 @@ class _GameScreenState extends State<GameScreen> {
         ),
       );
 
-  Widget _chips(int total) {
-    final s = c.stage!;
-    return SizedBox(
-      height: 54,
-      child: Row(
-        children: [
-          Expanded(
-            flex: 5,
-            child: _TurnBar(
-              mine: !c.busy,
-              rivals: s.def.rivalPerTurn,
-              pending: s.inMultiPlacement ? s.pending : 0,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Expanded(flex: 4, child: _ScoreChip(total: total, target: s.target)),
-        ],
-      ),
-    );
-  }
-
   /// 상점 위 설명 줄: 고른 돌의 이름·효과 전체, 판 위 표시가 뭔지.
   Widget _shopHeader(Map<int, CellHint> hints) {
     final s = c.stage!;
@@ -479,7 +482,7 @@ class _GameScreenState extends State<GameScreen> {
     final where = d.kind == StoneKind.basic || d.placements > 1
         ? null
         : hints.isEmpty
-            ? '지금은 바로 효과가 나는 칸이 없어요'
+            ? L('지금은 바로 효과가 나는 칸이 없어요', 'No cell triggers this right now')
             : null;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -497,7 +500,8 @@ class _GameScreenState extends State<GameScreen> {
                     TextSpan(text: d.name, style: ts(15, w: FontWeight.w800)),
                     TextSpan(
                         text: s.inMultiPlacement
-                            ? '  ${s.pending}개 더 두기'
+                            ? L('  ${s.pending}개 더 두기',
+                                '  ${s.pending} more to place')
                             : '  ${C.tierName(d.tier)}',
                         style: ts(12,
                             c: s.inMultiPlacement
@@ -518,14 +522,14 @@ class _GameScreenState extends State<GameScreen> {
                     if (fires) ...[
                       _legendChip(true),
                       const SizedBox(width: 4),
-                      Text('바로 붙는 점수',
+                      Text(L('바로 붙는 점수', 'Instant points'),
                           style: ts(11, w: FontWeight.w400, c: C.muted)),
                       const SizedBox(width: 10),
                     ],
                     if (spots) ...[
                       _legendChip(false),
                       const SizedBox(width: 4),
-                      Text('조건 맞는 칸',
+                      Text(L('조건 맞는 칸', 'Condition met'),
                           style: ts(11, w: FontWeight.w400, c: C.muted)),
                     ],
                     if (where != null)
@@ -552,7 +556,10 @@ class _GameScreenState extends State<GameScreen> {
                   Icon(s.locked ? Icons.lock_rounded : Icons.lock_open_rounded,
                       size: 15, color: s.locked ? C.onPrimary : C.text),
                   const SizedBox(width: 5),
-                  Text(s.locked ? '상점 잠김' : '상점 잠금',
+                  Text(
+                      s.locked
+                          ? L('상점 잠김', 'Shop held')
+                          : L('상점 잠금', 'Hold shop'),
                       style: ts(13, c: s.locked ? C.onPrimary : C.text)),
                 ]),
               ),
@@ -645,13 +652,6 @@ class _GameScreenState extends State<GameScreen> {
           onTap: can
               ? () {
                   c.reroll();
-                  if (!_toldAboutAd) {
-                    _toldAboutAd = true;
-                    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
-                      duration: Duration(seconds: 2),
-                      content: Text('프로토타입이라 광고 없이 바로 리롤했어요'),
-                    ));
-                  }
                 }
               : null,
           child: SizedBox(
@@ -662,12 +662,12 @@ class _GameScreenState extends State<GameScreen> {
                 const Icon(Icons.refresh_rounded,
                     size: 20, color: C.primaryInk),
                 const SizedBox(width: 8),
-                Text('리롤', style: ts(16, w: FontWeight.w800)),
+                Text(L('리롤', 'Reroll'), style: ts(16, w: FontWeight.w800)),
                 const SizedBox(width: 8),
-                const Icon(Icons.play_circle_outline_rounded,
-                    size: 15, color: C.muted),
-                const SizedBox(width: 3),
-                Text(s.def.rerolls == 0 ? '이 스테이지는 없음' : '${s.rerollsLeft}회 남음',
+                Text(
+                    s.def.rerolls == 0
+                        ? L('이 스테이지는 없음', 'None on this stage')
+                        : L('${s.rerollsLeft}회 남음', '${s.rerollsLeft} left'),
                     style: ts(12, w: FontWeight.w400, c: C.muted)),
               ],
             ),
@@ -681,12 +681,12 @@ class _GameScreenState extends State<GameScreen> {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text('일시정지', style: ts(18, w: FontWeight.w800)),
+        title: Text(L('일시정지', 'Paused'), style: ts(18, w: FontWeight.w800)),
         content: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('홈으로 나가면 이번 판은 끝나요.',
+            Text(L('홈으로 나가면 이번 판은 끝나요.', 'Leaving ends this run.'),
                 style: ts(14, w: FontWeight.w400, c: C.muted)),
             const SizedBox(height: 14),
             const FxToggles(),
@@ -694,13 +694,14 @@ class _GameScreenState extends State<GameScreen> {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('계속하기')),
+              onPressed: () => Navigator.pop(ctx),
+              child: Text(L('계속하기', 'Continue'))),
           TextButton(
               onPressed: () {
                 Navigator.pop(ctx);
                 c.goHome();
               },
-              child: const Text('홈으로')),
+              child: Text(L('홈으로', 'Home'))),
         ],
       ),
     );
@@ -718,10 +719,12 @@ class _GameScreenState extends State<GameScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('보유 유물', style: ts(18, w: FontWeight.w800)),
+            Text(L('보유 유물', 'My relics'), style: ts(18, w: FontWeight.w800)),
             const SizedBox(height: 12),
             if (relics.isEmpty)
-              Text('5수마다 유물을 골라요. 5·15·25수는 일반, 10·20·30수는 희귀.',
+              Text(
+                  L('5수마다 유물을 골라요. 5·15·25수는 일반, 10·20·30수는 희귀.',
+                      'Pick a relic every 5 moves. Moves 5, 15, 25 are common; 10, 20, 30 are rare.'),
                   style: ts(14, w: FontWeight.w400, c: C.muted, h: 1.4)),
             for (final r in relics)
               Padding(
@@ -744,72 +747,6 @@ class _GameScreenState extends State<GameScreen> {
           ],
         ),
       ),
-    );
-  }
-}
-
-/// 위쪽 턴 바: 지금 차례인 쪽이 크게, 색으로 채워진다.
-class _TurnBar extends StatelessWidget {
-  const _TurnBar(
-      {required this.mine, required this.rivals, required this.pending});
-  final bool mine;
-  final int rivals;
-  final int pending;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget side(bool me) {
-      final active = me == mine;
-      final color = me ? C.primary : C.rival;
-      final label = me
-          ? (active && pending > 0 ? '$pending개 더 두기' : (active ? '내 차례' : '나'))
-          : (active && rivals > 1 ? '라이벌 ×$rivals' : '라이벌');
-      return AnimatedContainer(
-        duration: const Duration(milliseconds: 260),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          color: active ? color : Colors.transparent,
-          borderRadius: BorderRadius.circular(12),
-        ),
-        alignment: Alignment.center,
-        padding: const EdgeInsets.symmetric(horizontal: 6),
-        child: AnimatedOpacity(
-          duration: const Duration(milliseconds: 200),
-          opacity: active ? 1 : 0.5,
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            Container(
-              width: 14,
-              height: 14,
-              decoration: BoxDecoration(
-                color: active ? Colors.white : color,
-                shape: BoxShape.circle,
-              ),
-            ),
-            const SizedBox(width: 5),
-            Flexible(
-              child: Text(label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ts(active ? 14 : 12,
-                      w: FontWeight.w800,
-                      c: active
-                          ? (me ? const Color(0xFF064E3B) : Colors.white)
-                          : C.text)),
-            ),
-          ]),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-          color: C.surface, borderRadius: BorderRadius.circular(14)),
-      child: Row(children: [
-        Expanded(flex: mine ? 3 : 2, child: side(true)),
-        const SizedBox(width: 4),
-        Expanded(flex: mine ? 2 : 3, child: side(false)),
-      ]),
     );
   }
 }
@@ -850,7 +787,10 @@ class _RivalBanner extends StatelessWidget {
                   offset: Offset(0, 6))
             ],
           ),
-          child: Text(count > 1 ? '라이벌 차례 ×$count' : '라이벌 차례',
+          child: Text(
+              count > 1
+                  ? L('라이벌 차례 ×$count', 'Rival turn ×$count')
+                  : L('라이벌 차례', 'Rival turn'),
               style: ts(22, w: FontWeight.w800, c: Colors.white)),
         ),
       ),
@@ -889,7 +829,8 @@ class _RelicToast extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             RelicIcon(relic, size: 28),
             const SizedBox(width: 8),
-            Text('${d.name} 획득', style: ts(14, c: Colors.white)),
+            Text(L('${d.name} 획득', 'Got ${d.name}'),
+                style: ts(14, c: Colors.white)),
           ]),
         ),
       ),
@@ -897,22 +838,22 @@ class _RelicToast extends StatelessWidget {
   }
 }
 
-/// 점수 칩. 점수가 오르면 숫자가 튀고 "+N"이 떠오른다.
-class _ScoreChip extends StatefulWidget {
-  const _ScoreChip({required this.total, required this.target});
+/// 점수 막대: 지금 예상 점수와 목표, 별 세 칸. 점수가 오르면 숫자가 튀고 '+N'이 떠오른다.
+class _ScoreBar extends StatefulWidget {
+  const _ScoreBar({required this.total, required this.target});
   final int total;
   final int target;
 
   @override
-  State<_ScoreChip> createState() => _ScoreChipState();
+  State<_ScoreBar> createState() => _ScoreBarState();
 }
 
-class _ScoreChipState extends State<_ScoreChip> {
+class _ScoreBarState extends State<_ScoreBar> {
   int _gain = 0;
   int _gainKey = 0;
 
   @override
-  void didUpdateWidget(covariant _ScoreChip old) {
+  void didUpdateWidget(covariant _ScoreBar old) {
     super.didUpdateWidget(old);
     final diff = widget.total - old.total;
     if (diff != 0) {
@@ -923,84 +864,93 @@ class _ScoreChipState extends State<_ScoreChip> {
 
   @override
   Widget build(BuildContext context) {
-    final pct = (widget.total / widget.target).clamp(0.0, 1.0);
+    // 막대 끝 = 별 3개 점수(목표의 2배).
+    final full = starNeed(widget.target, 3);
+    final pct = (widget.total / full).clamp(0.0, 1.0);
     final reached = widget.total >= widget.target;
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 10),
-          decoration: BoxDecoration(
-            color: reached ? C.primarySoft : C.surface,
-            borderRadius: BorderRadius.circular(12),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.baseline,
-                textBaseline: TextBaseline.alphabetic,
-                children: [
-                  Text('예상', style: ts(11, w: FontWeight.w400, c: C.muted)),
-                  const Spacer(),
-                  TweenAnimationBuilder<double>(
-                    key: ValueKey(_gainKey),
-                    tween: Tween(begin: 1.35, end: 1),
-                    duration: const Duration(milliseconds: 380),
-                    curve: Curves.easeOutBack,
-                    builder: (_, t, child) => Transform.scale(
-                        scale: _gainKey == 0 ? 1 : t, child: child),
-                    child: Text('${widget.total}',
-                        style: ts(18,
-                            w: FontWeight.w800,
-                            c: reached ? C.primaryInk : C.text)),
-                  ),
-                  Text(' / ${widget.target}', style: ts(12, c: C.muted)),
-                ],
-              ),
-              const SizedBox(height: 6),
-              ClipRRect(
-                borderRadius: BorderRadius.circular(999),
-                child: SizedBox(
-                  height: 5,
-                  child: Stack(children: [
-                    Container(color: C.cell),
-                    AnimatedFractionallySizedBox(
-                      duration: const Duration(milliseconds: 300),
-                      widthFactor: pct,
-                      child: Container(color: C.primary),
-                    ),
-                  ]),
-                ),
-              ),
-            ],
-          ),
-        ),
-        if (_gainKey > 0 && _gain != 0)
-          Positioned(
-            right: 6,
-            top: -6,
-            child: TweenAnimationBuilder<double>(
-              key: ValueKey('g$_gainKey'),
-              tween: Tween(begin: 0, end: 1),
-              duration: const Duration(milliseconds: 900),
-              builder: (_, t, child) => Opacity(
-                opacity: (1 - t).clamp(0.0, 1.0),
-                child: Transform.translate(
-                    offset: Offset(0, -18 * t), child: child),
-              ),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: _gain > 0 ? C.text : C.rivalInk,
-                  borderRadius: BorderRadius.circular(6),
-                ),
-                child: Text(_gain > 0 ? '+$_gain' : '$_gain',
-                    style: ts(12, w: FontWeight.w800, c: Colors.white)),
-              ),
+    return SizedBox(
+      height: 54,
+      child: Column(mainAxisAlignment: MainAxisAlignment.center, children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            TweenAnimationBuilder<double>(
+              key: ValueKey(_gainKey),
+              tween: Tween(begin: 1.3, end: 1),
+              duration: const Duration(milliseconds: 380),
+              curve: Curves.easeOutBack,
+              builder: (_, t, child) => Transform.scale(
+                  scale: _gainKey == 0 ? 1 : t,
+                  alignment: Alignment.bottomLeft,
+                  child: child),
+              child: Text('${widget.total}',
+                  style: ts(26,
+                      w: FontWeight.w800,
+                      h: 1,
+                      c: reached ? C.primaryInk : C.text)),
             ),
-          ),
-      ],
+            const SizedBox(width: 8),
+            if (_gainKey > 0 && _gain != 0)
+              TweenAnimationBuilder<double>(
+                key: ValueKey('g$_gainKey'),
+                tween: Tween(begin: 0, end: 1),
+                duration: const Duration(milliseconds: 1100),
+                builder: (_, t, child) =>
+                    Opacity(opacity: (2 - 2 * t).clamp(0.0, 1.0), child: child),
+                child: Text(_gain > 0 ? '+$_gain' : '−${-_gain}',
+                    style: ts(15,
+                        w: FontWeight.w800,
+                        c: _gain > 0 ? const Color(0xFFD97706) : C.rivalInk)),
+              ),
+            const Spacer(),
+            Text(L('목표 ${widget.target}', 'Goal ${widget.target}'),
+                style: ts(13, w: FontWeight.w700, c: C.muted)),
+          ],
+        ),
+        const SizedBox(height: 7),
+        SizedBox(
+          height: 16,
+          child: LayoutBuilder(builder: (context, box) {
+            final w = box.maxWidth;
+            return Stack(clipBehavior: Clip.none, children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 4,
+                height: 8,
+                child: DecoratedBox(
+                    decoration: BoxDecoration(
+                        color: C.surface,
+                        borderRadius: BorderRadius.circular(999))),
+              ),
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 320),
+                curve: Curves.easeOutCubic,
+                left: 0,
+                top: 4,
+                height: 8,
+                width: w * pct,
+                child: DecoratedBox(
+                    decoration: BoxDecoration(
+                        color: reached ? C.gold : C.primary,
+                        borderRadius: BorderRadius.circular(999))),
+              ),
+              for (var k = 1; k <= 3; k++)
+                Positioned(
+                  left:
+                      w * starNeed(widget.target, k) / full - (k == 3 ? 18 : 9),
+                  top: -1,
+                  child: Icon(Icons.star_rounded,
+                      size: 18,
+                      color: widget.total >= starNeed(widget.target, k)
+                          ? const Color(0xFFF59E0B)
+                          : const Color(0xFFC3C9D3)),
+                ),
+            ]);
+          }),
+        ),
+      ]),
     );
   }
 }

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'package:flutter/foundation.dart';
 
 import 'core/board.dart';
+import 'core/daily.dart';
 import 'core/hints.dart';
 import 'core/relics.dart';
 import 'core/rival_ai.dart';
@@ -12,7 +13,10 @@ import 'core/stones.dart';
 import 'services/sfx.dart';
 import 'services/storage.dart';
 
-enum Screen { home, intro, game, settlement }
+enum Screen { home, tutorial, intro, game, settlement }
+
+/// 어떤 판인지. practice = 이미 끝낸 오늘의 판을 연습으로 다시 두는 것 (기록 안 함).
+enum PlayMode { stage, daily, practice }
 
 /// 화면 흐름과 게임 진행을 묶는 컨트롤러.
 /// 스테이지 하나 = 한 판. 유물은 판 안에서 5수마다 고르고 판이 끝나면 사라진다.
@@ -22,7 +26,9 @@ const kRivalNextMs = 620;
 const kRivalEndMs = 260;
 
 class GameController extends ChangeNotifier {
-  GameController(this.progress) : mapSeen = progress.maxCleared {
+  GameController(this.progress, {DateTime Function()? now})
+      : _now = now ?? DateTime.now,
+        mapSeen = progress.maxCleared {
     // 테스트용: 주소 뒤에 ?stage=2 를 붙이면 모든 스테이지가 열리고 그 스테이지를 바로 고른다.
     // 앱 빌드에서는 --dart-define=STAGE=5.
     const stageDefine = String.fromEnvironment('STAGE');
@@ -79,6 +85,30 @@ class GameController extends ChangeNotifier {
   }
 
   final Progress progress;
+  final DateTime Function() _now;
+
+  PlayMode mode = PlayMode.stage;
+
+  /// 지금 두는 (또는 방금 끝낸) 오늘의 판.
+  DailyPuzzle? puzzle;
+  bool get isDaily => mode != PlayMode.stage;
+
+  /// 오늘 회차와 오늘의 판.
+  int get today => DailyPuzzle.dayOf(_now());
+  DailyPuzzle get todayPuzzle => DailyPuzzle.of(today);
+  bool get dailyDone => progress.dailyDay == today;
+  bool get dailyStarted =>
+      progress.dailyLogDay == today && progress.dailyLog.isNotEmpty;
+
+  /// 다음 오늘의 판까지 남은 시간.
+  Duration get untilNextDaily {
+    final n = _now();
+    return DateTime(n.year, n.month, n.day + 1).difference(n);
+  }
+
+  /// 저장된 행동을 다시 두는 중 (소리·연출·기다림 없이).
+  bool _replaying = false;
+
   Screen screen = Screen.home;
   bool testMode = false;
 
@@ -199,6 +229,8 @@ class GameController extends ChangeNotifier {
       testMode || index <= progress.maxCleared.clamp(0, stageDefs.length - 1);
 
   void startStage(int index) {
+    mode = PlayMode.stage;
+    puzzle = null;
     final seed = DateTime.now().microsecondsSinceEpoch;
     run = RunState(
         rank: progress.rank,
@@ -215,7 +247,33 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void retry() => startStage(run!.stageIndex);
+  /// 오늘의 판 시작 화면으로. 이미 끝냈으면 연습으로 둔다.
+  void startDaily() {
+    startStage(todayPuzzle.stageIndex);
+    puzzle = todayPuzzle;
+    mode = dailyDone ? PlayMode.practice : PlayMode.daily;
+    run = puzzle!.newRun();
+    _ai = null;
+    notifyListeners();
+  }
+
+  VoidCallback? _afterTutorial;
+
+  /// 첫 판 안내. 끝나면 [then], 없으면 홈으로.
+  void openTutorial({VoidCallback? then}) {
+    _afterTutorial = then;
+    screen = Screen.tutorial;
+    notifyListeners();
+  }
+
+  /// 첫 판 안내를 끝내거나 건너뛴다.
+  void finishTutorial() {
+    progress.tutorialDone = true;
+    progress.save();
+    (_afterTutorial ?? goHome)();
+  }
+
+  void retry() => isDaily ? startDaily() : startStage(run!.stageIndex);
 
   void nextStage() =>
       startStage(min(run!.stageIndex + 1, stageDefs.length - 1));
@@ -224,8 +282,68 @@ class GameController extends ChangeNotifier {
     stage = run!.startStage();
     busy = false;
     screen = Screen.game;
+    if (mode == PlayMode.daily) {
+      if (progress.dailyLogDay == puzzle!.day && progress.dailyLog.isNotEmpty) {
+        _resumeDaily();
+      } else {
+        progress.dailyLogDay = puzzle!.day;
+        progress.dailyLog = '';
+      }
+    }
     notifyListeners();
   }
+
+  // ── 오늘의 판 행동 기록 ──
+  // s0 상점 고르기 · p12 칸에 두기 · l 잠금 · r 리롤 · u1 유물 고르기
+
+  void _log(String action) {
+    if (_replaying || mode != PlayMode.daily) return;
+    final p = progress;
+    p.dailyLog = p.dailyLog.isEmpty ? action : '${p.dailyLog}.$action';
+    p.saveDailyLog();
+  }
+
+  /// 두다 만 판을 처음부터 같은 행동으로 다시 두어 되살린다.
+  /// 판·상점·라이벌이 모두 시드로 정해져 있어 결과가 똑같다.
+  Future<void> _resumeDaily() async {
+    _replaying = true;
+    final acts = progress.dailyLog.split('.');
+    for (final a in acts) {
+      final n = int.tryParse(a.substring(1)) ?? 0;
+      switch (a[0]) {
+        case 's':
+          selectSlot(n);
+        case 'p':
+          await tapCell(n);
+        case 'l':
+          toggleLock();
+        case 'r':
+          reroll();
+        case 'u':
+          final o = relicOffer;
+          if (o != null && n < o.length) pickRelic(o[n]);
+      }
+      if (screen != Screen.game) break;
+    }
+    _replaying = false;
+    notifyListeners();
+  }
+
+  void _play(String s, {double volume = 1}) {
+    if (!_replaying) Fx.I.play(s, volume: volume);
+  }
+
+  void _buzz(Buzz b) {
+    if (!_replaying) Fx.I.buzz(b);
+  }
+
+  /// 연출 기다림 배율 (테스트에서 0).
+  @visibleForTesting
+  static double pace = 1;
+
+  Future<void> _pause(int ms) => _replaying || pace == 0
+      ? Future<void>.value()
+      : Future<void>.delayed(Duration(milliseconds: (ms * pace).round()));
 
   void goHome() {
     relicOffer = null;
@@ -237,16 +355,18 @@ class GameController extends ChangeNotifier {
 
   void selectSlot(int i) {
     if (_locked) return;
-    Fx.I.play(Snd.tap);
-    Fx.I.buzz(Buzz.tick);
+    _play(Snd.tap);
+    _buzz(Buzz.tick);
     run!.select(stage!, i);
+    _log('s$i');
     notifyListeners();
   }
 
   void toggleLock() {
     if (_locked) return;
-    Fx.I.play(Snd.tap);
+    _play(Snd.tap);
     run!.toggleLock(stage!);
+    _log('l');
     notifyListeners();
   }
 
@@ -254,8 +374,9 @@ class GameController extends ChangeNotifier {
     if (_locked) return false;
     final ok = run!.reroll(stage!);
     if (ok) {
-      Fx.I.play(Snd.reroll);
-      Fx.I.buzz(Buzz.light);
+      _log('r');
+      _play(Snd.reroll);
+      _buzz(Buzz.light);
     }
     notifyListeners();
     return ok;
@@ -267,6 +388,7 @@ class GameController extends ChangeNotifier {
     final before = live;
     final out = run!.place(s, i);
     if (out == null) return;
+    _log('p$i');
     _placeFx(before, bomb: out.hasEffect);
     s.lastRival = [];
     lastRelic = null;
@@ -282,21 +404,22 @@ class GameController extends ChangeNotifier {
     notifyListeners();
     // '라이벌 차례' 띠가 지나간 뒤 하나씩 떨어진다 (어디에 뒀는지 보이게).
     for (var k = 0; k < s.def.rivalPerTurn; k++) {
-      await Future<void>.delayed(
-          Duration(milliseconds: k == 0 ? kRivalFirstMs : kRivalNextMs));
+      await _pause(k == 0 ? kRivalFirstMs : kRivalNextMs);
       final rb = live;
-      final m = run!.rivalMove(s, _ai!, extra: k > 0);
+      final rng = run!.rivalRng(s, k);
+      final m =
+          run!.rivalMove(s, rng == null ? _ai! : RivalAI(rng), extra: k > 0);
       if (m == null) break;
       _rivalFx(rb);
       s.lastRival = [...s.lastRival, m];
       notifyListeners();
     }
-    await Future<void>.delayed(const Duration(milliseconds: kRivalEndMs));
+    await _pause(kRivalEndMs);
     final finished = s.turn;
     if (run!.endTurn(s).isNotEmpty) {
-      await Future<void>.delayed(const Duration(milliseconds: 260));
-      Fx.I.play(Snd.place);
-      Fx.I.buzz(Buzz.light);
+      await _pause(260);
+      _play(Snd.place);
+      _buzz(Buzz.light);
       notifyListeners();
     }
     s.turn++;
@@ -308,20 +431,21 @@ class GameController extends ChangeNotifier {
     }
     final grade = relicGradeAfterTurn(finished);
     if (grade != null) {
-      await Future<void>.delayed(const Duration(milliseconds: 250));
+      await _pause(250);
       relicOfferGrade = grade;
       relicOffer = run!.offerRelics(grade);
-      Fx.I.play(Snd.relic);
-      Fx.I.buzz(Buzz.light);
+      _play(Snd.relic);
+      _buzz(Buzz.light);
     }
     notifyListeners();
   }
 
   void pickRelic(Relic r) {
     final s = stage!;
+    _log('u${relicOffer!.indexOf(r)}');
     final removed = run!.takeRelic(s, r);
-    Fx.I.play(removed.isNotEmpty ? Snd.bomb : Snd.pick);
-    Fx.I.buzz(Buzz.medium);
+    _play(removed.isNotEmpty ? Snd.bomb : Snd.pick);
+    _buzz(Buzz.medium);
     if (removed.isNotEmpty) {
       s.lastRival = [];
       s.lastBombed = removed.last;
@@ -338,37 +462,37 @@ class GameController extends ChangeNotifier {
     final after = live;
     final best = _newLineScore(before.mine, after.mine);
     if (bomb) {
-      Fx.I.play(Snd.bomb);
-      Fx.I.buzz(Buzz.heavy);
+      _play(Snd.bomb);
+      _buzz(Buzz.heavy);
     } else {
-      Fx.I.play(Snd.place);
+      _play(Snd.place);
     }
     if (best > 0) {
       // 3점 → 0단계, 40점 이상 → 맨 위 단계
       final step = (best <= 3 ? 0 : (log(best / 3) / log(40 / 3) * 11).round());
-      Fx.I.play(Snd.line(step));
-      Fx.I.buzz(best >= 15 ? Buzz.medium : Buzz.light);
+      _play(Snd.line(step));
+      _buzz(best >= 15 ? Buzz.medium : Buzz.light);
     } else if (!bomb) {
-      Fx.I.buzz(Buzz.tick);
+      _buzz(Buzz.tick);
     }
   }
 
   void _rivalFx(RoundResult before) {
-    Fx.I.play(Snd.rival, volume: 0.8);
+    _play(Snd.rival, volume: 0.8);
     final after = live;
     if (_newLineScore(before.rival, after.rival) > 0) {
-      Fx.I.play(Snd.minus, volume: 0.7);
-      Fx.I.buzz(Buzz.light);
+      _play(Snd.minus, volume: 0.7);
+      _buzz(Buzz.light);
     }
   }
 
   /// 새로 생기거나 점수가 오른 줄 중 가장 큰 점수 (없으면 0).
   int _newLineScore(List<LineResult> before, List<LineResult> after) {
-    final old = {for (final l in before) _lineKey(l): l.total};
+    final old = {for (final l in before) _lineKey(l): l.plain};
     var best = 0;
     for (final l in after) {
       final prev = old[_lineKey(l)];
-      if (prev == null || l.total > prev) best = max(best, l.total);
+      if (prev == null || l.plain > prev) best = max(best, l.plain);
     }
     return best;
   }
@@ -378,7 +502,7 @@ class GameController extends ChangeNotifier {
   Future<void> _finishRound() async {
     busy = true;
     notifyListeners();
-    await Future<void>.delayed(const Duration(milliseconds: 450));
+    await _pause(450);
     result = _score(stage!);
     lastPassed = result!.total >= stage!.target;
     for (final l in result!.mine) {
@@ -394,6 +518,7 @@ class GameController extends ChangeNotifier {
   /// 판 결과를 진행도에 반영한다. 정산 연출 전에 저장해서
   /// 정산 도중 앱을 꺼도 클리어·해금이 남는다. 끝 패널은 이 값을 보여준다.
   void _commitResult({bool save = true}) {
+    if (isDaily) return _commitDaily();
     final p = save ? progress : progress.copy();
     final r = run!;
     final before = p.unlockedCount;
@@ -424,10 +549,41 @@ class GameController extends ChangeNotifier {
     if (save) p.save();
   }
 
+  void _commitDaily() {
+    final s = stage!, p = progress;
+    newlyUnlocked = const [];
+    stageUnlocked = rankedUp = false;
+    lastStars = starsFor(result!.total, s.target);
+    starsBefore = 0;
+    if (mode != PlayMode.daily) return;
+    p.finishDaily(
+        day: puzzle!.day,
+        score: result!.total,
+        stars: lastStars,
+        bestLine: bestLine,
+        board: encodeBoard(s.board, result!),
+        boardWidth: s.board.width);
+    p.save();
+  }
+
   /// 끝 패널의 큰 버튼: 통과했고 다음 스테이지가 있으면 다음 스테이지로.
-  bool get hasNextStage => lastPassed && !run!.isLastStage;
+  bool get hasNextStage => !isDaily && lastPassed && !run!.isLastStage;
 
   int get remainingCells => stage?.board.empties.length ?? 0;
 
   bool isMine(int i) => stage!.board.cells[i] == Cell.mine;
+}
+
+/// 끝난 판을 칸마다 한 글자로. m 내 돌 · M 가장 큰 줄 · r 라이벌 · x 잠김 · - 구멍.
+String encodeBoard(Board b, RoundResult r) {
+  final best = r.mine.isEmpty ? const <int>{} : r.mine.last.line.cells.toSet();
+  return [
+    for (var i = 0; i < b.cells.length; i++)
+      switch (b.cells[i]) {
+        Cell.mine => best.contains(i) ? 'M' : 'm',
+        Cell.rival => 'r',
+        Cell.lock => 'x',
+        _ => '-',
+      }
+  ].join();
 }

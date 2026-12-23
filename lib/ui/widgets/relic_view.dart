@@ -1,3 +1,4 @@
+import '../../core/lang.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/relics.dart';
@@ -129,16 +130,21 @@ class _RelicPickerState extends State<RelicPicker> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(children: [
-                    Pill('${widget.grade.label} 유물',
-                        bg: gc.withValues(alpha: 0.14), fg: gc, size: 12),
+                    Pill(
+                        L('${widget.grade.label} 유물',
+                            '${widget.grade.label} relic'),
+                        bg: gc.withValues(alpha: 0.14),
+                        fg: gc,
+                        size: 12),
                     const SizedBox(width: 8),
-                    Text('${widget.turn}수 달성',
+                    Text(L('${widget.turn}수 달성', 'Move ${widget.turn}'),
                         style: ts(13, w: FontWeight.w400, c: C.muted)),
                   ]),
                   const SizedBox(height: 8),
-                  Text('유물을 하나 고르세요', style: ts(22, w: FontWeight.w800)),
+                  Text(L('유물을 하나 고르세요', 'Choose a relic'),
+                      style: ts(22, w: FontWeight.w800)),
                   const SizedBox(height: 4),
-                  Text('이번 판이 끝날 때까지 적용돼요.',
+                  Text(L('이번 판이 끝날 때까지 적용돼요.', 'Lasts until this run ends.'),
                       style: ts(13, w: FontWeight.w400, c: C.muted)),
                   const SizedBox(height: 14),
                   for (var i = 0; i < widget.choices.length; i++)
@@ -151,7 +157,7 @@ class _RelicPickerState extends State<RelicPicker> {
                     ),
                   const SizedBox(height: 6),
                   BigButton(
-                    label: '선택',
+                    label: L('선택', 'Pick'),
                     dark: true,
                     onTap: () => widget.onPick(widget.choices[picked]),
                   ),

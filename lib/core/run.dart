@@ -1,9 +1,11 @@
+import 'lang.dart';
 import 'dart:math';
 
 import 'board.dart';
 import 'relics.dart';
 import 'rival_ai.dart';
 import 'scoring.dart';
+import 'seeded.dart';
 import 'stages.dart';
 import 'stones.dart';
 
@@ -16,10 +18,10 @@ const int rerollsPerStage = 3;
 const int timeBombTurns = 4;
 
 /// 급수 표시: 18급 → 1급.
-String rankLabel(int rank) => '$rank급';
+String rankLabel(int rank) => L('$rank급', 'Rank $rank');
 
 int targetFor(StageDef s, int rank) =>
-    (s.baseTarget * (1 + 0.15 * (18 - rank))).round();
+    (s.baseTarget * (1 + 0.15 * (18 - rank))).round() * s.pointScale;
 
 /// 별 k개(1~3)를 받는 점수: 목표 / 1.5배 / 2배.
 int starNeed(int target, int k) => switch (k) {
@@ -78,6 +80,12 @@ class StageState {
   int pending = 0;
   StoneKind? placing;
 
+  /// 이번 턴에 쓴 리롤 수 (공정한 난수의 갈래).
+  int turnRerolls = 0;
+
+  /// 폭탄으로 비운 자리. 바로 다음 라이벌 차례에는 라이벌이 못 둔다.
+  Set<int> guarded = {};
+
   int? lastPlaced;
   int? lastBombed;
   List<int> lastRival = [];
@@ -105,8 +113,26 @@ class StageState {
 /// 한 판(스테이지 하나)의 진행. 유물은 이 판 안에서만 유지된다.
 class RunState {
   RunState(
-      {required this.rank, required this.pool, this.stageIndex = 0, int? seed})
-      : rng = Random(seed);
+      {required this.rank,
+      required this.pool,
+      this.stageIndex = 0,
+      int? seed,
+      this.fair = false})
+      : assert(!fair || seed != null),
+        _seed = seed ?? 0,
+        rng = Random(seed);
+
+  /// 모두가 같은 상점·유물 후보·라이벌을 만나는 판 (오늘의 판).
+  /// 무엇을 골랐든 'n번째 턴, 리롤 k번' 이 같으면 같은 결과가 나온다.
+  final bool fair;
+  final int _seed;
+
+  Random _rngFor(int salt, [int a = 0, int b = 0]) =>
+      fair ? SeededRandom(mixSeed([_seed, salt, a, b])) : rng;
+
+  /// 이 턴에 라이벌이 쓸 난수 (공정한 판이 아니면 null).
+  Random? rivalRng(StageState s, int nth) =>
+      fair ? _rngFor(6, s.turn, nth) : null;
 
   final int rank;
   final List<StoneKind> pool;
@@ -136,7 +162,8 @@ class RunState {
     return o;
   }
 
-  StoneKind drawStone({int minTier = 1}) {
+  StoneKind drawStone({int minTier = 1, Random? from}) {
+    final rng = from ?? this.rng;
     final odds = this.odds;
     var total = 0;
     for (var t = minTier; t <= 4; t++) {
@@ -161,30 +188,38 @@ class RunState {
     return StoneKind.basic;
   }
 
-  List<StoneKind> drawShop({int minTier = 1}) =>
-      [for (var i = 0; i < stageDef.shopSize; i++) drawStone(minTier: minTier)];
+  List<StoneKind> drawShop({int minTier = 1, Random? from}) => [
+        for (var i = 0; i < stageDef.shopSize; i++)
+          drawStone(minTier: minTier, from: from)
+      ];
 
   StageState startStage() {
     final b = stageDef.build()
       ..wrapX = stageDef.has(StageRule.wrap)
-      ..rivalScale = stageDef.rivalScale;
+      ..rivalScale = stageDef.rivalScale
+      ..pointScale = stageDef.pointScale;
     return StageState(
       def: stageDef,
       board: b,
       target: targetFor(stageDef, rank),
-      shop: drawShop(),
+      shop: drawShop(from: _rngFor(1, 1)),
     );
   }
 
   /// 라이벌(과 바리케이드)이 둘 수 있는 빈칸. 중력 판은 바닥에 닿은 칸만.
   List<int> rivalCandidates(StageState s) {
     final b = s.board;
-    return s.def.has(StageRule.gravity)
+    final all = s.def.has(StageRule.gravity)
         ? [
             for (final i in b.empties)
               if (b.resting(i)) i
           ]
         : b.empties;
+    final free = [
+      for (final i in all)
+        if (!s.guarded.contains(i)) i
+    ];
+    return free.isEmpty ? all : free;
   }
 
   void _settle(StageState s) {
@@ -231,6 +266,8 @@ class RunState {
   /// 내 턴과 라이벌 턴이 끝난 뒤. 이끼가 번질 차례면 번진 칸을 돌려준다.
   List<int> endTurn(StageState s) {
     s.lastMoss = [];
+    s.guarded = {};
+    s.turnRerolls = 0;
     if (!s.def.has(StageRule.moss) || s.turn % s.def.mossEvery != 0) {
       return const [];
     }
@@ -248,7 +285,7 @@ class RunState {
       }
     }
     final list = cands.isEmpty ? b.empties : cands.toList();
-    final t = list[rng.nextInt(list.length)];
+    final t = list[_rngFor(4, s.turn).nextInt(list.length)];
     b.cells[t] = Cell.lock;
     s.lastMoss = [t];
     return [t];
@@ -256,8 +293,10 @@ class RunState {
 
   /// 고를 유물 3개. 해당 등급에서 먼저 뽑고, 모자라면 다른 등급으로 채운다.
   List<Relic> offerRelics(RelicGrade grade) {
-    final left = Relic.values.where((r) => !relics.contains(r)).toList()
-      ..shuffle(rng);
+    // 이미 가진 유물만 빼므로, 공정한 판에서는 순서 자체가 모두에게 같다.
+    final left = seededShuffle(Relic.values, _rngFor(3, relics.length))
+        .where((r) => !relics.contains(r))
+        .toList();
     final same = left.where((r) => relicDefs[r]!.grade == grade);
     final other = left.where((r) => relicDefs[r]!.grade != grade);
     return [...same, ...other].take(3).toList();
@@ -296,7 +335,7 @@ class RunState {
         }
         return cells;
       case Relic.reinforce:
-        s.shop = drawShop(minTier: 2);
+        s.shop = drawShop(minTier: 2, from: _rngFor(7, s.turn));
         s.selected = 0;
         s.shopAge = List.filled(s.def.shopSize, 0);
       case Relic.timeTravel:
@@ -345,7 +384,7 @@ class RunState {
       for (var i = 0; i < b.cells.length; i++)
         if (b.cells[i] == Cell.rival) i
     ];
-    return any.isEmpty ? null : any[rng.nextInt(any.length)];
+    return any.isEmpty ? null : any[_rngFor(5, any.length).nextInt(any.length)];
   }
 
   void select(StageState s, int slot) {
@@ -361,7 +400,8 @@ class RunState {
   bool reroll(StageState s) {
     if (s.rerollsLeft <= 0 || s.inMultiPlacement) return false;
     s.rerollsLeft--;
-    s.shop = drawShop();
+    s.turnRerolls++;
+    s.shop = drawShop(from: _rngFor(1, s.turn, s.turnRerolls));
     s.selected = 0;
     s.shopAge = List.filled(s.def.shopSize, 0);
     return true;
@@ -454,9 +494,9 @@ class RunState {
       case StoneKind.counter:
         if (counterHit) b.tags[cell] = 1;
       case StoneKind.coin:
-        b.tags[cell] = rng.nextBool() ? 1 : 0;
+        b.tags[cell] = _rngFor(2, s.turn).nextBool() ? 1 : 0;
       case StoneKind.dice:
-        b.tags[cell] = rng.nextInt(6) + 1;
+        b.tags[cell] = _rngFor(2, s.turn).nextInt(6) + 1;
       case StoneKind.timeBomb:
         b.tags[cell] = s.turn;
       default:
@@ -505,7 +545,10 @@ class RunState {
         break;
     }
 
-    if (removed != null) _settle(s);
+    if (removed != null) {
+      _settle(s);
+      s.guarded = {_guardCell(s, removed)};
+    }
     final done = s.pending <= 0 || b.isFull;
     var exploded = const <int>[];
     if (done) {
@@ -516,10 +559,11 @@ class RunState {
           for (var k = 0; k < s.def.shopSize; k++)
             k == s.selected ? 0 : s.shopAge[k] + 1
         ];
-        s.shop = List.of(s.shop)..[s.selected] = drawStone();
+        s.shop = List.of(s.shop)
+          ..[s.selected] = drawStone(from: _rngFor(1, s.turn + 1));
       } else {
         s.shopAge = List.filled(s.def.shopSize, 0);
-        s.shop = drawShop();
+        s.shop = drawShop(from: _rngFor(1, s.turn + 1));
       }
       s.selected = 0;
       exploded = _tickTimeBombs(s);
@@ -531,6 +575,18 @@ class RunState {
         bombRemoved: removed,
         effectCells: effects,
         exploded: exploded);
+  }
+
+  /// 폭탄이 지켜 줄 칸. 중력 판에서는 돌이 내려오므로 그 열에서 새로 둘 수 있게 된 칸.
+  int _guardCell(StageState s, int removed) {
+    final b = s.board;
+    if (!s.def.has(StageRule.gravity)) return removed;
+    final x = b.xOf(removed);
+    for (var y = b.yOf(removed); y >= 0; y--) {
+      final i = b.index(x, y);
+      if (b.resting(i)) return i;
+    }
+    return removed;
   }
 
   /// 내 턴이 끝날 때 4턴 지난 시한폭탄을 터뜨린다.

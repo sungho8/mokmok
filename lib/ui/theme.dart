@@ -1,3 +1,4 @@
+import '../core/lang.dart';
 import 'package:flutter/material.dart';
 
 /// 디자인 캔버스(그린 · 라이트) 토큰.
@@ -32,10 +33,10 @@ class C {
 
   /// 등급 이름.
   static String tierName(int tier) => switch (tier) {
-        1 => '일반',
-        2 => '고급',
-        3 => '희귀',
-        _ => '전설',
+        1 => L('일반', 'Common'),
+        2 => L('고급', 'Fine'),
+        3 => L('희귀', 'Rare'),
+        _ => L('전설', 'Legend'),
       };
 }
 

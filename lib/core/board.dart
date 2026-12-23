@@ -22,6 +22,9 @@ class Board {
   /// 라이벌 줄 감점 배율 (라이벌이 한 턴에 여러 개 두는 스테이지).
   double rivalScale = 1;
 
+  /// 판 배율: 이 판의 모든 점수(내 줄·보너스·감점)에 곱한다.
+  int pointScale = 1;
+
   /// 내 돌이 놓인 칸의 돌 종류. (라이벌 돌은 모두 일반 돌)
   final Map<int, StoneKind> kinds;
 
@@ -237,5 +240,6 @@ class Board {
   Board copy() => Board._(width, height, List<Cell>.of(cells),
       Map<int, StoneKind>.of(kinds), Map.of(placedAt), Map.of(tags))
     ..wrapX = wrapX
-    ..rivalScale = rivalScale;
+    ..rivalScale = rivalScale
+    ..pointScale = pointScale;
 }

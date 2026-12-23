@@ -1,3 +1,4 @@
+import 'lang.dart';
 import 'board.dart';
 import 'rival_ai.dart';
 
@@ -18,17 +19,20 @@ enum StageRule {
 
 extension StageRuleText on StageRule {
   String get label => switch (this) {
-        StageRule.gravity => '중력',
-        StageRule.moss => '이끼',
-        StageRule.wrap => '좌우 연결',
-        StageRule.renju => '금수',
+        StageRule.gravity => L('중력', 'Gravity'),
+        StageRule.moss => L('이끼', 'Moss'),
+        StageRule.wrap => L('좌우 연결', 'Wraparound'),
+        StageRule.renju => L('금수', 'No Doubles'),
       };
 
   String desc(StageDef d) => switch (this) {
-        StageRule.gravity => '돌이 아래로 떨어져요',
-        StageRule.moss => '${d.mossEvery}턴마다 잠긴 칸이 옆으로 번져요',
-        StageRule.wrap => '왼쪽 끝과 오른쪽 끝이 이어져요',
-        StageRule.renju => '한 수로 3목 두 줄을 동시에 만들 수 없어요',
+        StageRule.gravity => L('돌이 아래로 떨어져요', 'Stones fall to the bottom'),
+        StageRule.moss => L('${d.mossEvery}턴마다 잠긴 칸이 옆으로 번져요',
+            'Locked cells spread every ${d.mossEvery} turns'),
+        StageRule.wrap =>
+          L('왼쪽 끝과 오른쪽 끝이 이어져요', 'The left and right edges connect'),
+        StageRule.renju => L('한 수로 3목 두 줄을 동시에 만들 수 없어요',
+            'One stone cannot complete two 3-rows at once'),
       };
 }
 
@@ -63,6 +67,10 @@ class StageDef {
 
   bool has(StageRule r) => rules.contains(r);
 
+  /// 판 배율. 라이벌이 늘면 줄이 덜 생겨 점수가 작아지므로, 뒤로 갈수록 모든 점수를
+  /// 크게 불러 점수가 자라는 맛을 이어 간다 (목표에도 똑같이 곱해 난이도는 그대로).
+  int get pointScale => number <= 10 ? 1 : (number <= 20 ? 4 : 8);
+
   /// 라이벌 줄 감점 배율. 라이벌이 한 턴에 여러 개 두면 줄어든다.
   double get rivalScale => switch (rivalPerTurn) {
         1 => 1.0,
@@ -70,28 +78,25 @@ class StageDef {
         _ => 0.35,
       };
 
-  String get scaleLabel => rivalScale == 1
-      ? '감점 그대로'
-      : '감점 ×${rivalScale.toString().replaceFirst(RegExp(r'\.?0+$'), '')}';
-
   String get shapeLabel => name;
 
   String get boardLabel {
     final b = build();
-    return '${b.width}×${b.height} · ${b.playableCount}칸';
+    return L('${b.width}×${b.height} · ${b.playableCount}칸',
+        '${b.width}×${b.height} · ${b.playableCount} cells');
   }
 
   String get strengthLabel => switch (strength) {
-        RivalStrength.weak => '약함',
-        RivalStrength.normal => '보통',
-        RivalStrength.strong => '강함',
+        RivalStrength.weak => L('약함', 'Easy'),
+        RivalStrength.normal => L('보통', 'Normal'),
+        RivalStrength.strong => L('강함', 'Strong'),
       };
 
   /// 규칙·상점 차이를 한 줄로 (없으면 빈 문자열).
   String get featureLabel => [
         for (final r in rules) r.label,
-        if (shopSize < 3) '상점 $shopSize칸',
-        if (rerolls == 0) '리롤 없음',
+        if (shopSize < 3) L('상점 $shopSize칸', 'Shop: $shopSize'),
+        if (rerolls == 0) L('리롤 없음', 'No Rerolls'),
       ].join(' · ');
 }
 
@@ -165,28 +170,31 @@ final List<StageDef> stageDefs = [
   // ── 1~5: 판 모양 익히기, 라이벌 1개 ──
   StageDef(
       number: 1,
-      name: '기본 판',
+      name: L('기본 판', 'First Board'),
       build: () => _square(6),
       strength: _weak,
       baseTarget: 150),
   StageDef(
       number: 2,
-      name: '잠긴 칸',
+      name: L('잠긴 칸', 'Locked Cells'),
       build: () =>
           _withLocks(_square(7), const [(1, 1), (5, 1), (1, 5), (5, 5)]),
       strength: _weak,
       baseTarget: 150),
   StageDef(
-      number: 3, name: '십자 판', build: () => Board.cross(8, 2), baseTarget: 220),
+      number: 3,
+      name: L('십자 판', 'Cross'),
+      build: () => Board.cross(8, 2),
+      baseTarget: 220),
   StageDef(
       number: 4,
-      name: '선점된 판',
+      name: L('선점된 판', 'Head Start'),
       build: () =>
           _withRivals(_square(7), const [(2, 2), (4, 2), (2, 4), (4, 4)]),
       baseTarget: 120),
   StageDef(
       number: 5,
-      name: '중력',
+      name: L('중력', 'Gravity'),
       build: () => _square(7),
       rules: const {StageRule.gravity},
       boss: true,
@@ -194,26 +202,30 @@ final List<StageDef> stageDefs = [
   // ── 6~10 ──
   StageDef(
       number: 6,
-      name: '구멍 판',
+      name: L('구멍 판', 'Holes'),
       build: () => _withHoles(
           _square(7), const [(3, 2), (2, 3), (3, 3), (4, 3), (3, 4)]),
       baseTarget: 160),
   StageDef(
       number: 7,
-      name: '좁은 상점',
+      name: L('좁은 상점', 'Tiny Shop'),
       build: () => _square(7),
       shopSize: 2,
       baseTarget: 320),
   StageDef(
       number: 8,
-      name: '이끼',
+      name: L('이끼', 'Moss'),
       build: () => _withLocks(_square(7), const [(0, 3), (6, 3)]),
       rules: const {StageRule.moss},
       baseTarget: 180),
-  StageDef(number: 9, name: '마름모 판', build: () => _diamond(9), baseTarget: 220),
+  StageDef(
+      number: 9,
+      name: L('마름모 판', 'Diamond'),
+      build: () => _diamond(9),
+      baseTarget: 220),
   StageDef(
       number: 10,
-      name: '금수',
+      name: L('금수', 'No Doubles'),
       build: () => Board.cross(7, 1),
       rules: const {StageRule.renju},
       boss: true,
@@ -221,35 +233,35 @@ final List<StageDef> stageDefs = [
   // ── 11~20: 라이벌 2개 (감점 ×0.5) ──
   StageDef(
       number: 11,
-      name: '라이벌 둘',
+      name: L('라이벌 둘', 'Two Rivals'),
       build: () => _square(8),
       rivalPerTurn: 2,
       strength: _weak,
       baseTarget: 90),
   StageDef(
       number: 12,
-      name: '좌우 연결',
+      name: L('좌우 연결', 'Wraparound'),
       build: () => _square(8),
       rivalPerTurn: 2,
       rules: const {StageRule.wrap},
       baseTarget: 130),
   StageDef(
       number: 13,
-      name: '리롤 없음',
+      name: L('리롤 없음', 'No Rerolls'),
       build: () => Board.cross(9, 2),
       rivalPerTurn: 2,
       rerolls: 0,
       baseTarget: 90),
   StageDef(
       number: 14,
-      name: '중력 둘',
+      name: L('중력 둘', 'Double Gravity'),
       build: () => _square(8),
       rivalPerTurn: 2,
       rules: const {StageRule.gravity},
       baseTarget: 90),
   StageDef(
       number: 15,
-      name: '이끼 폭주',
+      name: L('이끼 폭주', 'Moss Rush'),
       build: () => _withLocks(_square(8), const [(0, 0), (7, 4), (3, 7)]),
       rivalPerTurn: 2,
       strength: _strong,
@@ -259,19 +271,19 @@ final List<StageDef> stageDefs = [
       baseTarget: 70),
   StageDef(
       number: 16,
-      name: '큰 십자',
+      name: L('큰 십자', 'Big Cross'),
       build: () => Board.cross(9, 1),
       rivalPerTurn: 2,
       baseTarget: 200),
   StageDef(
       number: 17,
-      name: '큰 도넛',
+      name: L('큰 도넛', 'Big Donut'),
       build: () => _donut(9, 3),
       rivalPerTurn: 2,
       baseTarget: 100),
   StageDef(
       number: 18,
-      name: '격자',
+      name: L('격자', 'Lattice'),
       build: () => _withLocks(_square(9), [
             for (final y in const [2, 4, 6])
               for (final x in const [2, 4, 6]) (x, y)
@@ -280,7 +292,7 @@ final List<StageDef> stageDefs = [
       baseTarget: 80),
   StageDef(
       number: 19,
-      name: '포위',
+      name: L('포위', 'Surrounded'),
       build: () => _withRivals(
           _square(9), const [(4, 1), (1, 4), (7, 4), (4, 7), (2, 2), (6, 6)]),
       rivalPerTurn: 2,
@@ -288,7 +300,7 @@ final List<StageDef> stageDefs = [
       baseTarget: 170),
   StageDef(
       number: 20,
-      name: '중력 금수',
+      name: L('중력 금수', 'Strict Gravity'),
       build: () => _square(8),
       rivalPerTurn: 2,
       rules: const {StageRule.gravity, StageRule.renju},
@@ -297,27 +309,27 @@ final List<StageDef> stageDefs = [
   // ── 21~25: 라이벌 3개 (감점 ×0.35) ──
   StageDef(
       number: 21,
-      name: '라이벌 셋',
+      name: L('라이벌 셋', 'Three Rivals'),
       build: () => _square(9),
       rivalPerTurn: 3,
       strength: _weak,
       baseTarget: 80),
   StageDef(
       number: 22,
-      name: '큰 좌우 연결',
+      name: L('큰 좌우 연결', 'Big Wraparound'),
       build: () => _square(9),
       rivalPerTurn: 3,
       rules: const {StageRule.wrap},
       baseTarget: 100),
   StageDef(
       number: 23,
-      name: '도넛 셋',
+      name: L('도넛 셋', 'Donut Trio'),
       build: () => _donut(9, 3),
       rivalPerTurn: 3,
       baseTarget: 50),
   StageDef(
       number: 24,
-      name: '좁은 이끼',
+      name: L('좁은 이끼', 'Mossy Shop'),
       build: () => _withLocks(_square(9), const [(0, 4), (8, 4)]),
       rivalPerTurn: 3,
       shopSize: 2,
@@ -325,7 +337,7 @@ final List<StageDef> stageDefs = [
       baseTarget: 70),
   StageDef(
       number: 25,
-      name: '중력 셋',
+      name: L('중력 셋', 'Triple Gravity'),
       build: () => _square(9),
       rivalPerTurn: 3,
       strength: _strong,
@@ -335,14 +347,14 @@ final List<StageDef> stageDefs = [
   // ── 26~30: 강한 라이벌 + 규칙 겹치기 ──
   StageDef(
       number: 26,
-      name: '팔각 판',
+      name: L('팔각 판', 'Octagon'),
       build: () => _octagon(9),
       rivalPerTurn: 2,
       strength: _strong,
       baseTarget: 220),
   StageDef(
       number: 27,
-      name: '포위된 고리',
+      name: L('포위된 고리', 'Besieged Ring'),
       build: () => _withRivals(
           _square(9), const [(0, 2), (8, 2), (0, 6), (8, 6), (4, 0), (4, 8)]),
       rivalPerTurn: 2,
@@ -351,7 +363,7 @@ final List<StageDef> stageDefs = [
       baseTarget: 280),
   StageDef(
       number: 28,
-      name: '금수 도넛',
+      name: L('금수 도넛', 'Strict Donut'),
       build: () => _donut(9, 3),
       rivalPerTurn: 2,
       strength: _strong,
@@ -359,7 +371,7 @@ final List<StageDef> stageDefs = [
       baseTarget: 130),
   StageDef(
       number: 29,
-      name: '이끼 맨손',
+      name: L('이끼 맨손', 'Bare-Handed Moss'),
       build: () => _withLocks(_square(9), const [(4, 0), (4, 8)]),
       rivalPerTurn: 3,
       strength: _strong,
@@ -368,7 +380,7 @@ final List<StageDef> stageDefs = [
       baseTarget: 90),
   StageDef(
       number: 30,
-      name: '최종 보스',
+      name: L('최종 보스', 'Final Boss'),
       build: () => _withLocks(_square(9), const [(0, 0), (8, 0)]),
       rivalPerTurn: 2,
       strength: _strong,
@@ -416,12 +428,23 @@ List<StageNote> stageNotes(StageDef d) {
   final before = stageDefs.where((s) => s.number < d.number);
   final notes = <StageNote>[];
   if (d.rivalPerTurn > 1) {
-    notes.add(StageNote('라이벌이 한 턴에 ${d.rivalPerTurn}번',
-        '대신 라이벌 줄 감점은 ×${d.rivalScale.toString().replaceFirst(RegExp(r'\.?0+$'), '')}만 받아요',
+    notes.add(StageNote(
+        L('라이벌이 한 턴에 ${d.rivalPerTurn}번',
+            'Rival plays ${d.rivalPerTurn}× per turn'),
+        L('대신 라이벌 줄 감점은 ×${d.rivalScale}만 받아요',
+            'In return, rival rows only cost ×${d.rivalScale}'),
         isNew: !before.any((s) => s.rivalPerTurn >= d.rivalPerTurn)));
   }
+  if (d.pointScale > 1) {
+    notes.add(StageNote(
+        L('판 배율 ×${d.pointScale}', 'Board bonus ×${d.pointScale}'),
+        L('이 판의 모든 점수가 ${d.pointScale}배예요',
+            'Every score on this board is ×${d.pointScale}'),
+        isNew: !before.any((s) => s.pointScale >= d.pointScale)));
+  }
   if (d.strength == RivalStrength.strong) {
-    notes.add(StageNote('강한 라이벌', '라이벌이 내 줄을 더 잘 막아요',
+    notes.add(StageNote(L('강한 라이벌', 'Strong Rival'),
+        L('라이벌이 내 줄을 더 잘 막아요', 'The rival blocks you better'),
         isNew: !before.any((s) => s.strength == RivalStrength.strong)));
   }
   for (final r in d.rules) {
@@ -429,11 +452,15 @@ List<StageNote> stageNotes(StageDef d) {
         StageNote(r.label, r.desc(d), isNew: !before.any((s) => s.has(r))));
   }
   if (d.shopSize < 3) {
-    notes.add(StageNote('좁은 상점', '상점에 돌이 ${d.shopSize}개만 나와요',
+    notes.add(StageNote(
+        L('좁은 상점', 'Tiny Shop'),
+        L('상점에 돌이 ${d.shopSize}개만 나와요',
+            'Only ${d.shopSize} stones in the shop'),
         isNew: !before.any((s) => s.shopSize < 3)));
   }
   if (d.rerolls == 0) {
-    notes.add(StageNote('리롤 없음', '나온 돌 중에서만 골라야 해요',
+    notes.add(StageNote(L('리롤 없음', 'No Rerolls'),
+        L('나온 돌 중에서만 골라야 해요', 'You must pick from what you get'),
         isNew: !before.any((s) => s.rerolls == 0)));
   }
   // 새 요소를 앞에.

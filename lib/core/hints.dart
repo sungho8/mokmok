@@ -1,3 +1,4 @@
+import 'lang.dart';
 import 'board.dart';
 import 'stones.dart';
 
@@ -55,7 +56,7 @@ String? spotCondition(Board b, int i, StoneKind kind) {
     case StoneKind.absorb:
       return rivalN > 0 ? '' : null;
     case StoneKind.flip:
-      return rivalN > 0 ? '$rivalN개' : null;
+      return rivalN > 0 ? L('$rivalN개', '$rivalN') : null;
     default:
       return null;
   }

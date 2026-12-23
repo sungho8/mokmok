@@ -1,0 +1,29 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{db}/documents {
+    // 오늘의 판 순위: 누구나 보고, 자기 점수를 회차마다 한 번만 올린다. 고치거나 지울 수 없다.
+    match /daily/{day}/scores/{uid} {
+      allow read: if true;
+      allow create: if request.auth != null
+        && request.auth.uid == uid
+        && request.resource.data.keys().hasOnly(['name', 'score', 'stars'])
+        && request.resource.data.keys().hasAll(['name', 'score', 'stars'])
+        && request.resource.data.name is string
+        && request.resource.data.name.size() >= 2
+        && request.resource.data.name.size() <= 10
+        && request.resource.data.score is int
+        && request.resource.data.score >= -100000
+        && request.resource.data.score <= 1000000
+        && request.resource.data.stars is int
+        && request.resource.data.stars >= 0
+        && request.resource.data.stars <= 3
+        // 1회차 = 2026-12-23. 시간대 차이를 감안해 앞뒤 하루까지만.
+        && int(day) >= int((request.time.toMillis() - 1797984000000) / 86400000)
+        && int(day) <= int((request.time.toMillis() - 1797984000000) / 86400000) + 2;
+      allow update, delete: if false;
+    }
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

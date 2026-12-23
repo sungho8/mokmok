@@ -1,3 +1,4 @@
+import '../../core/lang.dart';
 import 'package:flutter/material.dart';
 
 import '../../core/stones.dart';
@@ -7,14 +8,16 @@ import 'stone_view.dart';
 /// 돌 모양·점선이 뜻하는 조건 (기획서 7장).
 List<String> stoneTags(StoneDef d) => [
       switch (d.shape) {
-        StoneShape.circle => d.badge == StoneBadge.none ? '모든 줄' : '조건부',
-        StoneShape.triangle => '3목 조건',
-        StoneShape.square => '4목 조건',
-        StoneShape.pentagon => '5목 조건',
-        StoneShape.multi => '한 번에 2개',
-        StoneShape.multi3 => '한 번에 3개',
+        StoneShape.circle => d.badge == StoneBadge.none
+            ? L('모든 줄', 'Any row')
+            : L('조건부', 'Conditional'),
+        StoneShape.triangle => L('3목 조건', '3-rows'),
+        StoneShape.square => L('4목 조건', '4-rows'),
+        StoneShape.pentagon => L('5목 조건', '5-rows'),
+        StoneShape.multi => L('한 번에 2개', 'Places 2'),
+        StoneShape.multi3 => L('한 번에 3개', 'Places 3'),
       },
-      if (d.dashed) '라이벌 돌 조건',
+      if (d.dashed) L('라이벌 돌 조건', 'Rival stones'),
     ];
 
 /// 상점 돌을 길게 누르면 상점 칸에서 커지며 올라오는 카드.
@@ -23,7 +26,7 @@ Future<void> showStoneCard(BuildContext context, StoneKind kind,
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
-    barrierLabel: '닫기',
+    barrierLabel: L('닫기', 'Close'),
     barrierColor: const Color(0xA0111827),
     transitionDuration: const Duration(milliseconds: 380),
     pageBuilder: (ctx, _, __) => Material(
@@ -45,7 +48,7 @@ Future<void> showStoneCard(BuildContext context, StoneKind kind,
                         },
                 ),
                 const SizedBox(height: 14),
-                Text('바깥을 탭하면 닫혀요',
+                Text(L('바깥을 탭하면 닫혀요', 'Tap outside to close'),
                     style: ts(13, w: FontWeight.w400, c: Colors.white70)),
               ],
             ),
@@ -187,7 +190,7 @@ class _StoneCardState extends State<StoneCard>
                       borderRadius: BorderRadius.circular(16),
                       onTap: widget.onPick,
                       child: Center(
-                        child: Text('이 돌 고르기',
+                        child: Text(L('이 돌 고르기', 'Pick this stone'),
                             style: ts(17,
                                 w: FontWeight.w800,
                                 c: const Color(0xFF064E3B))),

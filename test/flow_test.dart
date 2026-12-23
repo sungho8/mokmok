@@ -7,6 +7,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// (결과 화면을 정산 끝 패널로 합치면서, 저장 시점을 정산 시작으로 옮김)
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  setUpAll(() => GameController.pace = 0);
+  tearDownAll(() => GameController.pace = 1);
 
   test('판이 끝나면 정산 전에 진행도 저장', () async {
     SharedPreferences.setMockInitialValues({});

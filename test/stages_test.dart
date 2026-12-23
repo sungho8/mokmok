@@ -113,7 +113,8 @@ void main() {
     for (var x = 0; x < 5; x++) {
       b.cells[b.index(x, 0)] = Cell.rival;
     }
-    expect(Scorer.score(b, {}).rivalTotal, 5);
+    // 5목 10점 × 0.5, 여기에 판 배율 ×4.
+    expect(Scorer.score(b, {}).rivalTotal, 5 * s.def.pointScale);
   });
 
   test('좁은 상점·리롤 없음', () {
@@ -157,11 +158,7 @@ void main() {
     expect(s11.first.title, contains('2번'));
     // 5스테이지 중력은 처음, 14스테이지 중력은 다시 나옴
     expect(stageNotes(stageDefs[4]).single.isNew, isTrue);
-    expect(
-        stageNotes(stageDefs[13])
-            .where((n) => n.title == '중력')
-            .single
-            .isNew,
+    expect(stageNotes(stageDefs[13]).where((n) => n.title == '중력').single.isNew,
         isFalse);
   });
 }

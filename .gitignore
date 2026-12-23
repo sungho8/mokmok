@@ -12,3 +12,4 @@ build/
 # Firebase
 .firebase/
 firebase-debug.log
+tool/preview/out/

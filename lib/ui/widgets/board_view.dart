@@ -67,6 +67,8 @@ class BoardView extends StatefulWidget {
     this.dimOthers = false,
     this.hints = const {},
     this.gains = const {},
+    this.guarded = const {},
+    this.markBlocked = true,
   });
 
   final Board board;
@@ -117,6 +119,12 @@ class BoardView extends StatefulWidget {
   /// 판 위 특수 돌이 지금 효과로 더하는(빼는) 점수. 돌 아래 작은 칩.
   final Map<int, int> gains;
 
+  /// 폭탄이 지키는 칸 (라이벌이 바로 못 두는 자리).
+  final Set<int> guarded;
+
+  /// 둘 수 없는 빈칸에 × 를 그린다 (금수).
+  final bool markBlocked;
+
   /// 판 위젯 안에서 칸 i 의 가운데 좌표와 칸 크기 (build 와 같은 계산).
   static (Offset, double) cellGeom(Board board, double width, int i) {
     final (pad, gap, cell) = metrics(board, width);
@@ -166,7 +174,7 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
 
   bool get _needsLoop =>
       widget.focusLine != null ||
-      widget.lines.any((l) => l.line.mine && heatFor(l.total) != Heat.low);
+      widget.lines.any((l) => l.line.mine && heatFor(l.plain) != Heat.low);
 
   void _syncLoop() {
     if (_needsLoop && !_loop.isAnimating) {
@@ -192,7 +200,7 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
   }
 
   void _spawn(LineResult l) {
-    final h = heatFor(l.total);
+    final h = heatFor(l.plain);
     final ms = !l.line.mine
         ? 700
         : switch (h) {
@@ -236,7 +244,7 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
         rivalCells.addAll(l.line.cells);
         continue;
       }
-      final h = heatFor(l.total);
+      final h = heatFor(l.plain);
       for (final i in l.line.cells) {
         final cur = heatOf[i];
         if (cur == null || h.index > cur.index) heatOf[i] = h;
@@ -382,6 +390,8 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
     if (focus && c == Cell.rival && dark) bg = BoardDark.rivalFocus;
 
     final canTap = widget._tappable(i);
+    final guard = c == Cell.empty && widget.guarded.contains(i);
+    if (guard) bg = C.primarySoft;
     final special = canTap && c != Cell.empty;
     final stone = c == Cell.mine || c == Cell.rival;
     final inspect = widget.enabled && stone ? widget.onInspect : null;
@@ -405,10 +415,15 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
               ? Border.all(color: C.gold, width: 2)
               : special
                   ? Border.all(color: C.primaryInk, width: 2)
-                  : i == widget.lastBombed
-                      ? Border.all(color: C.rival, width: 2)
-                      : null,
+                  : guard
+                      ? Border.all(color: C.primary, width: 2)
+                      : i == widget.lastBombed
+                          ? Border.all(color: C.rival, width: 2)
+                          : null,
         ),
+        child: guard
+            ? Icon(Icons.shield_rounded, size: size * 0.5, color: C.primary)
+            : null,
       ),
     );
   }
@@ -429,7 +444,8 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
     }
     if (stone == null) {
       // 금수 칸: 빈칸인데 둘 수 없으면 옅은 ×.
-      final forbidden = c == Cell.empty &&
+      final forbidden = widget.markBlocked &&
+          c == Cell.empty &&
           widget.enabled &&
           widget.canTapCell != null &&
           !widget.canTapCell!(i);
@@ -809,7 +825,7 @@ class _BeamPainter extends CustomPainter {
       return;
     }
 
-    final h = heatFor(l.total);
+    final h = heatFor(l.plain);
     final pulse = (sin(t * pi * 2) + 1) / 2; // 0..1
     final boost = isFocus ? 1.25 : 1.0;
 
@@ -929,7 +945,7 @@ class _FxPainter extends CustomPainter {
     final s = geo.cell;
     for (final l in lines) {
       if (!l.line.mine) continue;
-      final h = heatFor(l.total);
+      final h = heatFor(l.plain);
       if (h == Heat.high || h == Heat.epic) {
         _sparkles(canvas, l, h);
         if (badges) _badge(canvas, l, h);
@@ -1027,7 +1043,7 @@ class _FxPainter extends CustomPainter {
     final (a, b) = _ends(board, geo, l);
     final c = Offset.lerp(a, b, 0.5)!;
     final mine = l.line.mine;
-    final h = heatFor(l.total);
+    final h = heatFor(l.plain);
     final power = !mine ? 0.7 : 1.0 + h.index * 0.45;
     final base = !mine
         ? C.rival

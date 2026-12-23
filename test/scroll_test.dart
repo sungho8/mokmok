@@ -6,6 +6,7 @@ import 'package:mokmok/core/relics.dart';
 import 'package:mokmok/game_controller.dart';
 import 'package:mokmok/main.dart';
 import 'package:mokmok/services/storage.dart';
+import 'package:mokmok/ui/widgets/board_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// 작은 화면에서도 넘치지 않고, 스크롤해서 주요 버튼을 누를 수 있는지.
@@ -31,7 +32,7 @@ void main() {
 
   Future<void> pumpApp(
       WidgetTester t, Size size, void Function(GameController) setup) async {
-    SharedPreferences.setMockInitialValues({});
+    SharedPreferences.setMockInitialValues({'tutorialDone': true});
     t.view.physicalSize = size;
     t.view.devicePixelRatio = 1;
     addTearDown(t.view.reset);
@@ -70,18 +71,21 @@ void main() {
       expect(find.text('스테이지 8을 깨면 열려요'), findsOneWidget);
       await t.pump(const Duration(seconds: 3));
 
-      await t.drag(find.byType(SingleChildScrollView).first,
-          const Offset(0, -3000));
+      await t.drag(
+          find.byType(SingleChildScrollView).first, const Offset(0, -3000));
       await t.pump(const Duration(milliseconds: 300));
       await t.tap(find.byIcon(Icons.keyboard_arrow_up_rounded));
       await t.pump(const Duration(milliseconds: 100));
       await t.pump(const Duration(seconds: 1));
-      expect(find.byKey(const ValueKey('stage-8')).hitTestable(),
-          findsOneWidget);
+      expect(
+          find.byKey(const ValueKey('stage-8')).hitTestable(), findsOneWidget);
 
       await t.tap(find.byIcon(Icons.question_mark_rounded));
       await t.pump(const Duration(milliseconds: 400));
-      await reach(t, find.text('확인'));
+      await reach(t, find.text('건너뛰기'));
+      await t.tap(find.text('건너뛰기'));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(c.screen, Screen.home);
     });
 
     testWidgets('홈 지도: 깨고 돌아오면 다음 스테이지로 걸어감 $tag', (t) async {
@@ -140,6 +144,56 @@ void main() {
       expect(find.text('13 / 90'), findsOneWidget);
     });
 
+    testWidgets('첫 판 안내: 처음이면 안내 → 고른 스테이지 $tag', (t) async {
+      await pumpApp(t, size, (c) => c.progress.tutorialDone = false);
+      await t.tap(find.byKey(const ValueKey('play')));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(c.screen, Screen.tutorial);
+      // 시키는 대로 끝까지 둔다.
+      for (final (x, y) in [(1, 1), (2, 1), (3, 1), (0, 1), (0, 3)]) {
+        final board = find.byType(BoardView);
+        final view = t.widget<BoardView>(board);
+        final (p, _) = BoardView.cellGeom(view.board, view.width, y * 5 + x);
+        await t.ensureVisible(board);
+        await t.pump();
+        await t.tapAt(t.getTopLeft(board) + p);
+        for (var i = 0; i < 30; i++) {
+          await t.pump(const Duration(milliseconds: 50));
+        }
+      }
+      await reach(t, find.text('시작하기'));
+      await t.tap(find.text('시작하기'));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(c.screen, Screen.intro);
+      expect(c.progress.tutorialDone, isTrue);
+    });
+
+    testWidgets('오늘의 판: 시작 화면·결과 창·공유 그림 $tag', (t) async {
+      await pumpApp(t, size, (_) {});
+      await t.tap(find.byKey(const ValueKey('daily')));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(c.mode, PlayMode.daily);
+      await reach(t, find.text('모두 같은 판'));
+      c.progress.finishDaily(
+          day: c.today,
+          score: 12340,
+          stars: 3,
+          bestLine: 900,
+          board: 'mmMrx-mm' * 9 + 'rrrrrrrrr',
+          boardWidth: 9);
+      c.goHome();
+      await t.pump(const Duration(milliseconds: 500));
+      await t.tap(find.byKey(const ValueKey('daily')));
+      await t.pump(const Duration(milliseconds: 100));
+      await t.pump(const Duration(milliseconds: 600));
+      await reach(t, find.text('연습으로 다시 두기'));
+      await t.ensureVisible(find.text('결과 공유하기'));
+      await t.pump();
+      await t.tap(find.text('결과 공유하기'));
+      await t.pump(const Duration(milliseconds: 400));
+      await reach(t, find.text('글로 복사하기'));
+    });
+
     testWidgets('게임 $tag', (t) async {
       await pumpApp(t, size, (c) {
         c.startStage(0);
@@ -170,7 +224,7 @@ void main() {
         for (var i = 0; i < 40; i++) {
           await t.pump(const Duration(milliseconds: 100));
         }
-        await reach(t, find.textContaining('해금'));
+        if (!fail) await reach(t, find.textContaining('해금'));
         await reach(t, find.text(mainButton(fail)));
         await reach(t, find.text('홈으로'));
         await reach(t, find.text('정산 다시 보기'));
@@ -214,11 +268,11 @@ void main() {
         }
 
         var negative = false;
-        for (var i = 0; i < 2000 && find.text('홈으로').evaluate().isEmpty; i++) {
+        var ticks = 0;
+        for (; ticks < 2000 && find.text('홈으로').evaluate().isEmpty; ticks++) {
           await t.pump(const Duration(milliseconds: 50));
           for (final s in [
             '라이벌 감점',
-            'Ouch!',
             '내 줄',
             '보너스',
             'GOAL CLEAR!',
@@ -234,9 +288,11 @@ void main() {
         for (var i = 0; i < 40; i++) {
           await t.pump(const Duration(milliseconds: 100));
         }
+        // 줄이 20개인 판도 15초 안에 끝난다 (예전 27.6초).
+        expect(ticks * 50, lessThan(15000));
         expect(find.text(mainButton(fail)), findsWidgets);
         expect(seen.indexOf('라이벌 감점'), 0);
-        expect(seen.indexOf('라이벌 감점'), lessThan(seen.indexOf('Ouch!')));
+        expect(seen.indexOf('라이벌 감점'), lessThan(seen.indexOf('내 줄')));
         expect(negative, isTrue, reason: '감점이 먼저라 합계가 0 아래로 내려가야 함');
         expect(seen.contains('GOAL CLEAR!'), !fail);
         await reach(t, find.text('정산 다시 보기'));

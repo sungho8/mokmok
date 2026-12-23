@@ -22,6 +22,55 @@ class Progress {
   /// 스테이지 번호 → 최고 점수 (실패한 판 포함).
   Map<int, int> bestScores = {};
 
+  /// 첫 판 안내를 봤는지.
+  bool tutorialDone = false;
+
+  // ── 오늘의 판 ──
+  /// 마지막으로 끝낸 회차 (0 = 아직).
+  int dailyDay = 0;
+  int dailyScore = 0;
+  int dailyStars = 0;
+  int dailyBestLine = 0;
+
+  /// 끝낸 판 모양 (공유 그림용). 칸마다 한 글자.
+  String dailyBoard = '';
+  int dailyBoardWidth = 0;
+
+  /// 며칠 연속으로 했는지와 최고 기록.
+  int dailyStreak = 0;
+  int dailyMaxStreak = 0;
+
+  /// 두다 만 오늘의 판: 회차와 지금까지의 행동. 앱을 껐다 켜도 이어서 둔다.
+  int dailyLogDay = 0;
+  String dailyLog = '';
+
+  /// 지금 회차를 기준으로 이어지고 있는 연속 기록 (어제 안 했으면 0).
+  int streakOn(int day) => dailyDay >= day - 1 ? dailyStreak : 0;
+
+  void finishDaily(
+      {required int day,
+      required int score,
+      required int stars,
+      required int bestLine,
+      required String board,
+      required int boardWidth}) {
+    dailyStreak = streakOn(day) + 1;
+    if (dailyStreak > dailyMaxStreak) dailyMaxStreak = dailyStreak;
+    dailyDay = day;
+    dailyScore = score;
+    dailyStars = stars;
+    dailyBestLine = bestLine;
+    dailyBoard = board;
+    dailyBoardWidth = boardWidth;
+    dailyLogDay = 0;
+    dailyLog = '';
+  }
+
+  Future<void> saveDailyLog() async {
+    await _prefs?.setInt('dailyLogDay', dailyLogDay);
+    await _prefs?.setString('dailyLog', dailyLog);
+  }
+
   /// 별점을 저장하기 전에 깬 스테이지는 1개로 본다.
   int starsOf(int stage) => stars[stage] ?? (stage <= maxCleared ? 1 : 0);
 
@@ -54,6 +103,17 @@ class Progress {
     p.runsCleared = prefs?.getInt('runsCleared') ?? 0;
     p.stars = _decode(prefs?.getStringList('stageStars'));
     p.bestScores = _decode(prefs?.getStringList('stageBest'));
+    p.tutorialDone = prefs?.getBool('tutorialDone') ?? false;
+    p.dailyDay = prefs?.getInt('dailyDay') ?? 0;
+    p.dailyScore = prefs?.getInt('dailyScore') ?? 0;
+    p.dailyStars = prefs?.getInt('dailyStars') ?? 0;
+    p.dailyBestLine = prefs?.getInt('dailyBestLine') ?? 0;
+    p.dailyBoard = prefs?.getString('dailyBoard') ?? '';
+    p.dailyBoardWidth = prefs?.getInt('dailyBoardWidth') ?? 0;
+    p.dailyStreak = prefs?.getInt('dailyStreak') ?? 0;
+    p.dailyMaxStreak = prefs?.getInt('dailyMaxStreak') ?? 0;
+    p.dailyLogDay = prefs?.getInt('dailyLogDay') ?? 0;
+    p.dailyLog = prefs?.getString('dailyLog') ?? '';
     return p;
   }
 
@@ -65,6 +125,7 @@ class Progress {
     ..bestScore = bestScore
     ..runsFinished = runsFinished
     ..runsCleared = runsCleared
+    ..tutorialDone = tutorialDone
     ..stars = Map.of(stars)
     ..bestScores = Map.of(bestScores);
 
@@ -92,5 +153,16 @@ class Progress {
     await p.setInt('runsCleared', runsCleared);
     await p.setStringList('stageStars', _encode(stars));
     await p.setStringList('stageBest', _encode(bestScores));
+    await p.setBool('tutorialDone', tutorialDone);
+    await p.setInt('dailyScore', dailyScore);
+    await p.setInt('dailyStars', dailyStars);
+    await p.setInt('dailyBestLine', dailyBestLine);
+    await p.setString('dailyBoard', dailyBoard);
+    await p.setInt('dailyBoardWidth', dailyBoardWidth);
+    await p.setInt('dailyStreak', dailyStreak);
+    await p.setInt('dailyMaxStreak', dailyMaxStreak);
+    // 회차는 맨 나중에: 저장 도중 꺼져도 '했는데 연속이 끊긴' 상태가 남지 않는다.
+    await p.setInt('dailyDay', dailyDay);
+    await saveDailyLog();
   }
 }

@@ -1,3 +1,4 @@
+import 'lang.dart';
 import 'dart:math';
 
 import 'board.dart';
@@ -46,6 +47,7 @@ class LineResult {
     required this.mult,
     required this.tags,
     this.parts = const [],
+    this.scale = 1,
   });
 
   final Line line;
@@ -59,10 +61,15 @@ class LineResult {
   /// 덧셈·곱셈 내역 (같은 이름은 하나로 합침).
   final List<Part> parts;
 
-  int get total => (base + add) * mult;
+  /// 판 배율 (뒤쪽 스테이지일수록 커진다).
+  final int scale;
+
+  /// 판 배율을 뺀 점수. 연출의 크기는 이걸로 정한다.
+  int get plain => (base + add) * mult;
+  int get total => plain * scale;
   bool get isBig => mult >= 2 || line.length == 5;
 
-  String get lengthLabel => '${line.length}목';
+  String get lengthLabel => L('${line.length}목', '${line.length}-row');
 
   /// "(10 + 3) × 2" 같은 계산식. 단순하면 그냥 숫자.
   String get formula {
@@ -198,17 +205,22 @@ class Scorer {
     if (relics.contains(Relic.purist) && n != 5) {
       return LineResult(
           line: line,
+          scale: b.pointScale,
           base: 0,
           add: 0,
           mult: 1,
-          tags: ['오목 순혈'],
-          parts: const [Part('오목 순혈', PartKind.mult, 0, relic: Relic.purist)]);
+          tags: [
+            L('오목 순혈', 'Purist')
+          ],
+          parts: [
+            Part(L('오목 순혈', 'Purist'), PartKind.mult, 0, relic: Relic.purist)
+          ]);
     }
 
     var base = baseFor(n);
     if (relics.contains(Relic.endless) && n >= 6) {
       base *= 3;
-      part('끝없는 줄', PartKind.base, 3, relic: Relic.endless);
+      part(L('끝없는 줄', 'Endless Row'), PartKind.base, 3, relic: Relic.endless);
     }
     var add = 0;
     var mult = 1;
@@ -224,7 +236,7 @@ class Scorer {
 
     // 장목 환영: 6목 이상도 5목처럼 10점 (모자란 만큼 더함)
     if (relics.contains(Relic.longWelcome) && n >= 6 && n < 10) {
-      plus('장목 환영', 10 - n, relic: Relic.longWelcome);
+      plus(L('장목 환영', 'Long Welcome'), 10 - n, relic: Relic.longWelcome);
     }
 
     final ends = endsOf(b, line);
@@ -346,53 +358,61 @@ class Scorer {
           break;
       }
     }
-    if (siblings > 0) times('형제돌', 1 << siblings);
+    if (siblings > 0) times(L('형제돌', 'Sibling'), 1 << siblings);
 
     // ── 유물 ──
     bool has(Relic r) => relics.contains(r);
-    if (has(Relic.aesthete) && n == 3) plus('삼목의 미학', 3, relic: Relic.aesthete);
+    if (has(Relic.aesthete) && n == 3)
+      plus(L('삼목의 미학', 'Art of Three'), 3, relic: Relic.aesthete);
     if (has(Relic.edge) && line.cells.any(b.isEdgeCell)) {
-      plus('가장자리', 3, relic: Relic.edge);
+      plus(L('가장자리', 'Edge'), 3, relic: Relic.edge);
     }
-    if (has(Relic.diagonal) && !straight) plus('사선', 4, relic: Relic.diagonal);
+    if (has(Relic.diagonal) && !straight)
+      plus(L('사선', 'Diagonal'), 4, relic: Relic.diagonal);
     if (has(Relic.horizontal) && dir == 0) {
-      plus('가로 본능', 3, relic: Relic.horizontal);
+      plus(L('가로 본능', 'Horizontal'), 3, relic: Relic.horizontal);
     }
     if (has(Relic.vertical) && dir == 1)
-      plus('세로 본능', 3, relic: Relic.vertical);
+      plus(L('세로 본능', 'Vertical'), 3, relic: Relic.vertical);
     if (has(Relic.longBreath) && n >= 4) {
-      plus('긴 호흡', 4, relic: Relic.longBreath);
+      plus(L('긴 호흡', 'Long Breath'), 4, relic: Relic.longBreath);
     }
     if (has(Relic.opening) &&
         line.cells.any((i) => (b.placedAt[i] ?? 99) <= 5)) {
-      plus('첫 수의 힘', 4, relic: Relic.opening);
+      plus(L('첫 수의 힘', 'Opening Move'), 4, relic: Relic.opening);
     }
     if (has(Relic.collector) && specials > 0) {
-      plus('수집가', 2 * specials, relic: Relic.collector);
+      plus(L('수집가', 'Collector'), 2 * specials, relic: Relic.collector);
     }
     if (has(Relic.fiveFinger) && n == 5) {
-      plus('다섯 손가락', 10, relic: Relic.fiveFinger);
+      plus(L('다섯 손가락', 'High Five'), 10, relic: Relic.fiveFinger);
     }
     if (has(Relic.foundation) && specials == 0) {
-      times('기초 공사', 2, relic: Relic.foundation);
+      times(L('기초 공사', 'Foundation'), 2, relic: Relic.foundation);
     }
-    if (has(Relic.purist)) times('오목 순혈', 3, relic: Relic.purist);
+    if (has(Relic.purist)) times(L('오목 순혈', 'Purist'), 3, relic: Relic.purist);
     if (has(Relic.fourMaster) && n == 4) {
-      times('사목 장인', 2, relic: Relic.fourMaster);
+      times(L('사목 장인', 'Master of Four'), 2, relic: Relic.fourMaster);
     }
     if (has(Relic.center) && line.cells.any(b.isCenterCell)) {
-      times('중앙 장악', 2, relic: Relic.center);
+      times(L('중앙 장악', 'Center Control'), 2, relic: Relic.center);
     }
     if (has(Relic.precision) && n == 5) {
-      times('정밀 타격', 2, relic: Relic.precision);
+      times(L('정밀 타격', 'Precision'), 2, relic: Relic.precision);
     }
     if (has(Relic.golden) &&
         parts.where((p) => p.kind == PartKind.mult && p.value >= 2).length >=
             2) {
-      times('황금 비율', 2, relic: Relic.golden);
+      times(L('황금 비율', 'Golden Ratio'), 2, relic: Relic.golden);
     }
     return LineResult(
-        line: line, base: base, add: add, mult: mult, tags: tags, parts: parts);
+        line: line,
+        base: base,
+        add: add,
+        mult: mult,
+        tags: tags,
+        parts: parts,
+        scale: b.pointScale);
   }
 
   /// 라이벌 줄 감점. 방패·저주·철벽·흡수 결계·가지치기를 반영한다.
@@ -409,38 +429,44 @@ class Scorer {
     final ends = endsOf(b, l);
     bool endIs(StoneKind k) => ends.any((e) =>
         b.at(e.$1, e.$2) == Cell.mine && b.kinds[b.indexAt(e.$1, e.$2)] == k);
-    if (endIs(StoneKind.shield)) return zero('방패돌');
+    if (endIs(StoneKind.shield)) return zero(L('방패돌', 'Shield'));
     final cursed = l.cells.any((i) {
       final x = b.xOf(i), y = b.yOf(i);
       return b.neighbors8(x, y).any((p) =>
           b.at(p.$1, p.$2) == Cell.mine &&
           b.kinds[b.indexAt(p.$1, p.$2)] == StoneKind.curse);
     });
-    if (cursed) return zero('저주돌');
+    if (cursed) return zero(L('저주돌', 'Curse'));
     if (n == 3 && relics.contains(Relic.absorbWard)) {
-      return zero('흡수 결계', relic: Relic.absorbWard);
+      return zero(L('흡수 결계', 'Absorb Ward'), relic: Relic.absorbWard);
     }
     if (n == 3 && relics.contains(Relic.wall)) {
-      return zero('철벽', relic: Relic.wall);
+      return zero(L('철벽', 'Iron Wall'), relic: Relic.wall);
     }
     var base = baseFor(n);
     final tags = <String>[];
     final parts = <Part>[];
     if (n >= 4 && relics.contains(Relic.prune)) {
       base ~/= 2;
-      tags.add('÷2 가지치기');
-      parts.add(
-          const Part('가지치기', PartKind.base, 2, relic: Relic.prune, text: '÷2'));
+      tags.add(L('÷2 가지치기', '÷2 Pruning'));
+      parts.add(Part(L('가지치기', 'Pruning'), PartKind.base, 2,
+          relic: Relic.prune, text: '÷2'));
     }
     final scale = b.rivalScale;
     if (scale < 1) {
       base = max(1, (base * scale).round());
       final t = '×${scale.toString().replaceFirst(RegExp(r'\.?0+$'), '')}';
-      tags.add('$t 라이벌 여럿');
-      parts.add(Part('라이벌 여럿', PartKind.base, 0, text: t));
+      tags.add(L('$t 라이벌 여럿', '$t many rivals'));
+      parts.add(Part(L('라이벌 여럿', 'Many rivals'), PartKind.base, 0, text: t));
     }
     return LineResult(
-        line: l, base: base, add: 0, mult: 1, tags: tags, parts: parts);
+        line: l,
+        base: base,
+        add: 0,
+        mult: 1,
+        tags: tags,
+        parts: parts,
+        scale: b.pointScale);
   }
 
   static RoundResult score(Board b, Set<Relic> relics,
@@ -478,13 +504,17 @@ class Scorer {
       }
     }
     if (islands > 0) {
-      bonuses.add(Bonus('무인도돌 $islands개', '$islands × 25', islands * 25));
+      bonuses.add(Bonus(L('무인도돌 $islands개', 'Island ×$islands'),
+          '$islands × 25', islands * 25));
     }
     final counters =
         b.cellsOf(StoneKind.counter).where((i) => b.tags[i] == 1).length;
     if (counters > 0) {
-      bonuses.add(
-          Bonus('반격돌 · 라이벌 4목 막음 $counters번', '$counters × 10', counters * 10));
+      bonuses.add(Bonus(
+          L('반격돌 · 라이벌 4목 막음 $counters번',
+              'Counter · blocked 4-rows: $counters'),
+          '$counters × 10',
+          counters * 10));
     }
     var stolen = 0;
     for (final l in rivalLines) {
@@ -493,60 +523,85 @@ class Scorer {
           b.kinds[b.indexAt(e.$1, e.$2)] == StoneKind.thief);
       if (hit) stolen += baseFor(l.length);
     }
-    if (stolen > 0) bonuses.add(Bonus('도둑돌 · 라이벌 줄 훔침', '+$stolen', stolen));
+    if (stolen > 0)
+      bonuses.add(Bonus(L('도둑돌 · 라이벌 줄 훔침', 'Thief · stole a rival row'),
+          '+$stolen', stolen));
     final greedy =
         b.cellsOf(StoneKind.greed).where((i) => !dirsOf.containsKey(i)).length;
     if (greedy > 0) {
-      bonuses
-          .add(Bonus('탐욕돌 · 줄에 못 낀 돌 $greedy개', '$greedy × −15', -15 * greedy));
+      bonuses.add(Bonus(
+          L('탐욕돌 · 줄에 못 낀 돌 $greedy개', 'Greed · stones without a row: $greedy'),
+          '$greedy × −15',
+          -15 * greedy));
     }
 
     // ── 유물 보너스 ──
     if (has(Relic.crossroad)) {
       final n = dirsOf.values.where((v) => v.length >= 2).length;
       if (n > 0) {
-        bonuses.add(Bonus('교차로 · 두 줄에 걸친 돌 $n개', '$n × 5', n * 5,
+        bonuses.add(Bonus(
+            L('교차로 · 두 줄에 걸친 돌 $n개', 'Crossroads · stones in 2 rows: $n'),
+            '$n × 5',
+            n * 5,
             relic: Relic.crossroad));
       }
     }
     if (has(Relic.constellation)) {
       final n = dirsOf.values.where((v) => v.length >= 3).length;
       if (n > 0) {
-        bonuses.add(Bonus('별자리 · 세 줄에 걸친 돌 $n개', '$n × 10', n * 10,
+        bonuses.add(Bonus(
+            L('별자리 · 세 줄에 걸친 돌 $n개', 'Constellation · stones in 3 rows: $n'),
+            '$n × 10',
+            n * 10,
             relic: Relic.constellation));
       }
     }
     if (has(Relic.volume) && mineLines.isNotEmpty) {
       final n = mineLines.length;
-      bonuses
-          .add(Bonus('물량 공세 · 내 줄 $n개', '$n × 2', n * 2, relic: Relic.volume));
+      bonuses.add(Bonus(
+          L('물량 공세 · 내 줄 $n개', 'Mass Attack · my rows: $n'), '$n × 2', n * 2,
+          relic: Relic.volume));
     }
     if (has(Relic.mirror) && rivalLines.isNotEmpty) {
       final n = rivalLines.length;
-      bonuses
-          .add(Bonus('거울 · 라이벌 줄 $n개', '$n × 4', n * 4, relic: Relic.mirror));
+      bonuses.add(Bonus(
+          L('거울 · 라이벌 줄 $n개', 'Mirror · rival rows: $n'), '$n × 4', n * 4,
+          relic: Relic.mirror));
     }
     if (has(Relic.absorbWard)) {
       final n = rivalLines.where((l) => l.length == 3).length;
       if (n > 0) {
-        bonuses.add(Bonus('흡수 결계 · 라이벌 3목 $n개', '$n × 3', n * 3,
+        bonuses.add(Bonus(
+            L('흡수 결계 · 라이벌 3목 $n개', 'Absorb Ward · rival 3-rows: $n'),
+            '$n × 3',
+            n * 3,
             relic: Relic.absorbWard));
       }
     }
     if (has(Relic.piggy) && ctx.rerollsLeft > 0) {
       final n = ctx.rerollsLeft;
-      bonuses
-          .add(Bonus('저금통 · 남은 리롤 $n회', '$n × 8', n * 8, relic: Relic.piggy));
+      bonuses.add(Bonus(L('저금통 · 남은 리롤 $n회', 'Piggy Bank · rerolls left: $n'),
+          '$n × 8', n * 8,
+          relic: Relic.piggy));
     }
     if (has(Relic.conquest)) {
       final mineCount = b.cells.where((c) => c == Cell.mine).length;
       final need = (b.playableCount * 0.6).ceil();
       if (mineCount >= need) {
         bonuses.add(Bonus(
-            '정복 · 내 돌 $mineCount / ${b.playableCount}칸', '+40', 40,
+            L('정복 · 내 돌 $mineCount / ${b.playableCount}칸',
+                'Conquest · my stones $mineCount / ${b.playableCount}'),
+            '+40',
+            40,
             relic: Relic.conquest));
       }
     }
-    return RoundResult(mine: mine, rival: rival, bonuses: bonuses);
+    final k = b.pointScale;
+    return RoundResult(mine: mine, rival: rival, bonuses: [
+      for (final x in bonuses)
+        k == 1
+            ? x
+            : Bonus(x.label, '${x.formula} × $k', x.value * k, relic: x.relic)
+    ]);
   }
 }

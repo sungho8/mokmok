@@ -1,3 +1,4 @@
+import '../../core/lang.dart';
 import 'dart:math';
 
 import 'package:flutter/material.dart';
@@ -17,19 +18,19 @@ class ZoneStyle {
   final Color b;
 }
 
-const zoneStyles = [
-  ZoneStyle(ZoneKind.meadow, '새싹 들판', Color(0xFFC4F1CF), Color(0xFFAEE7BD),
-      Color(0xFF4CC38A), Color(0xFF2F9E6E)),
-  ZoneStyle(ZoneKind.forest, '이끼 숲', Color(0xFF86D3A4), Color(0xFF72C492),
-      Color(0xFF2E8B63), Color(0xFF1F6F50)),
-  ZoneStyle(ZoneKind.lake, '안개 호수', Color(0xFFA5E0F2), Color(0xFF8BD2EA),
-      Color(0xFF4DBB8C), Color(0xFFF9A8D4)),
-  ZoneStyle(ZoneKind.autumn, '단풍 골짜기', Color(0xFFFDE3AE), Color(0xFFF9D48C),
-      Color(0xFFF0954A), Color(0xFFD9663B)),
-  ZoneStyle(ZoneKind.sunset, '노을 사막', Color(0xFFFBC3AB), Color(0xFFF6A897),
-      Color(0xFF4E9E84), Color(0xFFC9667A)),
-  ZoneStyle(ZoneKind.night, '별밤 봉우리', Color(0xFF2A3B70), Color(0xFF223160),
-      Color(0xFF8B9BE0), Color(0xFFFDE68A)),
+final zoneStyles = [
+  ZoneStyle(ZoneKind.meadow, L('새싹 들판', 'Sprout Field'), Color(0xFFC4F1CF),
+      Color(0xFFAEE7BD), Color(0xFF4CC38A), Color(0xFF2F9E6E)),
+  ZoneStyle(ZoneKind.forest, L('이끼 숲', 'Mossy Woods'), Color(0xFF86D3A4),
+      Color(0xFF72C492), Color(0xFF2E8B63), Color(0xFF1F6F50)),
+  ZoneStyle(ZoneKind.lake, L('안개 호수', 'Misty Lake'), Color(0xFFA5E0F2),
+      Color(0xFF8BD2EA), Color(0xFF4DBB8C), Color(0xFFF9A8D4)),
+  ZoneStyle(ZoneKind.autumn, L('단풍 골짜기', 'Maple Valley'), Color(0xFFFDE3AE),
+      Color(0xFFF9D48C), Color(0xFFF0954A), Color(0xFFD9663B)),
+  ZoneStyle(ZoneKind.sunset, L('노을 사막', 'Sunset Desert'), Color(0xFFFBC3AB),
+      Color(0xFFF6A897), Color(0xFF4E9E84), Color(0xFFC9667A)),
+  ZoneStyle(ZoneKind.night, L('별밤 봉우리', 'Starry Peak'), Color(0xFF2A3B70),
+      Color(0xFF223160), Color(0xFF8B9BE0), Color(0xFFFDE68A)),
 ];
 
 /// 지도 위 좌표 (폭에 따라 정해짐). y는 위가 0.
@@ -495,68 +496,5 @@ class CloudPainter extends CustomPainter {
       ..addOval(
           Rect.fromCircle(center: Offset(w * 0.6, h * 0.44), radius: h * 0.44));
     canvas.drawPath(path, Paint()..color = color);
-  }
-}
-
-/// 얼굴 달린 돌. 초록 = 나, 주황 = 라이벌(보스).
-class FacePainter extends CustomPainter {
-  const FacePainter(
-      {required this.face,
-      required this.edge,
-      this.angry = false,
-      this.blink = false});
-  final Color face;
-  final Color edge;
-  final bool angry;
-  final bool blink;
-
-  @override
-  bool shouldRepaint(FacePainter old) =>
-      old.blink != blink || old.face != face || old.angry != angry;
-
-  @override
-  void paint(Canvas canvas, Size s) {
-    final r = s.width / 2;
-    final o = Offset(r, r * 0.94);
-    canvas.drawCircle(
-        o.translate(0, r * 0.12), r * 0.92, Paint()..color = edge);
-    canvas.drawCircle(o, r * 0.92, Paint()..color = face);
-    canvas.drawOval(
-        Rect.fromCenter(
-            center: o + Offset(-r * 0.4, -r * 0.55),
-            width: r * 0.42,
-            height: r * 0.24),
-        Paint()..color = Colors.white.withValues(alpha: 0.45));
-    const ink = Color(0xFF0B1220);
-    final line = Paint()
-      ..color = ink
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = r * 0.11
-      ..strokeCap = StrokeCap.round;
-    for (final side in const [-1.0, 1.0]) {
-      final e = o + Offset(side * r * 0.32, -r * 0.02);
-      if (blink) {
-        canvas.drawLine(
-            e.translate(-r * 0.1, 0), e.translate(r * 0.1, 0), line);
-      } else {
-        canvas.drawOval(
-            Rect.fromCenter(center: e, width: r * 0.22, height: r * 0.3),
-            Paint()..color = ink);
-        canvas.drawCircle(e.translate(r * 0.03, -r * 0.06), r * 0.045,
-            Paint()..color = Colors.white);
-      }
-      if (angry) {
-        canvas.drawLine(e.translate(side * r * 0.16, -r * 0.34),
-            e.translate(-side * r * 0.12, -r * 0.2), line);
-      } else {
-        canvas.drawCircle(e.translate(side * r * 0.2, r * 0.26), r * 0.12,
-            Paint()..color = const Color(0xFFFB7185).withValues(alpha: 0.5));
-      }
-    }
-    final m = Rect.fromCenter(
-        center: o.translate(0, r * (angry ? 0.42 : 0.24)),
-        width: r * 0.36,
-        height: r * 0.3);
-    canvas.drawArc(m, angry ? pi + 0.3 : 0.3, pi - 0.6, false, line);
   }
 }

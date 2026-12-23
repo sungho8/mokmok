@@ -1,3 +1,4 @@
+import '../../core/lang.dart';
 import 'dart:async';
 import 'dart:math';
 import 'dart:ui' show PointerDeviceKind;
@@ -10,6 +11,8 @@ import '../../game_controller.dart';
 import '../../services/sfx.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
+import '../widgets/daily_views.dart';
+import '../widgets/mok_character.dart';
 import '../widgets/stage_map.dart';
 
 /// 홈 = 스테이지 지도. 아래에서 위로 이어진 길을 따라 한 스테이지씩 올라간다.
@@ -93,7 +96,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   }
 
   // 스테이지가 화면의 위에서 55%쯤에 오도록.
-  double _offsetFor(int i) => (_map!.node(i).dy - _view * 0.55)
+  double _offsetFor(int i) => (_map!.node(i).dy - _view * 0.5)
       .clamp(0.0, max(0.0, _map!.height - _view));
 
   void _scrollTo(int i) => _scroll?.animateTo(_offsetFor(i),
@@ -106,7 +109,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     // 상태 표시줄이 밤 지역 위에 있으면 흰 글자.
     final dark = off + 20 < map.zoneBottom(map.zones - 1);
     final y = map.node(_current).dy - off;
-    final away = y < 70 ? -1 : (y > _view - 110 ? 1 : 0);
+    final away = y < 70 ? -1 : (y > _view - 180 ? 1 : 0);
     if (dark != _dark || away != _away) {
       setState(() {
         _dark = dark;
@@ -115,17 +118,22 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     }
   }
 
+  /// 처음 하는 사람은 안내부터 보고 고른 판으로 간다.
+  void _afterTutorial(VoidCallback go) =>
+      c.progress.tutorialDone || c.testMode ? go() : c.openTutorial(then: go);
+
   void _tapStage(int i) {
     if (c.isStageOpen(i)) {
       Fx.I.play(Snd.tap);
       Fx.I.buzz(Buzz.tick);
-      c.startStage(i);
+      _afterTutorial(() => c.startStage(i));
       return;
     }
     Fx.I.buzz(Buzz.light);
     _toastTimer?.cancel();
-    setState(() => _toast =
-        '스테이지 $i${const {2, 4, 5, 9}.contains(i % 10) ? '를' : '을'} 깨면 열려요');
+    final eul = const {2, 4, 5, 9}.contains(i % 10) ? '를' : '을';
+    setState(
+        () => _toast = L('스테이지 $i$eul 깨면 열려요', 'Clear stage $i to unlock'));
     _toastTimer = Timer(const Duration(milliseconds: 1800), () {
       if (mounted) setState(() => _toast = null);
     });
@@ -140,7 +148,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         if (_map?.width != box.maxWidth || _view != box.maxHeight) {
           _view = box.maxHeight;
           _map = MapLayout(box.maxWidth, stageDefs.length,
-              top: 250 + pad.top, bottom: 290 + pad.bottom);
+              top: 250 + pad.top, bottom: 370 + pad.bottom);
           _scroll ??= ScrollController(
               initialScrollOffset: _offsetFor(_arrived
                   ? (c.run?.stageIndex ?? _current).clamp(0, _last)
@@ -212,14 +220,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         right: 0,
         top: map.node(0).dy + 78,
         child: Column(children: [
-          Text('목목',
+          Text(L('목목', 'MokMok'),
               style:
                   ts(46, w: FontWeight.w800, h: 1, c: const Color(0xFF1F7A56))
                       .copyWith(shadows: const [
                 Shadow(color: Colors.white, offset: Offset(0, 4))
               ])),
           const SizedBox(height: 8),
-          const Pill('오목 퍼즐 로그라이크', bg: Color(0xFF2F9E6E), fg: Colors.white),
+          Pill(L('오목 퍼즐 로그라이크', 'Five-in-a-row roguelike'),
+              bg: Color(0xFF2F9E6E), fg: Colors.white),
         ]),
       );
 
@@ -368,8 +377,13 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       child: Semantics(
         key: ValueKey('stage-${def.number}'),
         button: true,
-        label: '스테이지 ${def.number} ${def.name}'
-            '${open ? (cleared ? ', 별 $stars개' : '') : ', 잠김'}',
+        label: L('스테이지 ${def.number} ${def.name}',
+                'Stage ${def.number} ${def.name}') +
+            (!open
+                ? L(', 잠김', ', locked')
+                : cleared
+                    ? L(', 별 $stars개', ', $stars stars')
+                    : ''),
         excludeSemantics: true,
         onTap: () => _tapStage(i),
         child: _Press(
@@ -384,11 +398,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     ? const Icon(Icons.emoji_events_rounded,
                         size: 28, color: C.gold)
                     : CustomPaint(
-                        size: const Size.square(36),
-                        painter: FacePainter(
-                            face: lit ? C.rival : const Color(0xFFCBD2DD),
-                            edge: lit ? C.rivalInk : const Color(0xFF98A2B3),
-                            angry: true)),
+                        size: const Size.square(44),
+                        painter: MokPainter(
+                            skin: lit ? MokSkin.rival : MokSkin.locked,
+                            mood: MokMood.angry,
+                            shadow: false)),
               ),
             if (cleared)
               Positioned(
@@ -430,7 +444,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   /// 길 위의 내 돌 (목목이). 제자리에서 통통, 새 스테이지가 열리면 깡충깡충.
   Widget _hero(MapLayout map) {
-    const r = 46.0;
+    const r = 72.0;
     return AnimatedBuilder(
       animation: Listenable.merge([_idle, _walk]),
       builder: (_, __) {
@@ -441,20 +455,25 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
             : _current.toDouble();
         final p = map.along(t);
         final k = t - t.floor();
-        final hop = walking
-            ? 52 * 4 * k * (1 - k)
-            : 5 * (0.5 - 0.5 * cos(_idle.value * 2 * pi));
+        final hop = walking ? 56 * 4 * k * (1 - k) : 0.0;
+        // 제자리에서는 숨 쉬듯, 걸을 때는 뛰어오르며 늘어났다 착지하며 눌린다.
+        final squash = walking
+            ? 0.9 - 2.0 * sin(k * pi)
+            : 0.24 * sin(_idle.value * 2 * pi);
         final boss = stageDefs[t.round().clamp(0, _last)].boss;
         final base = p.dy - (boss ? 42 : 36);
         return Positioned(
           left: p.dx - r / 2,
-          top: base - r - hop + 12,
+          top: base - r - hop + 16,
           child: IgnorePointer(
             child: CustomPaint(
               size: const Size.square(r),
-              painter: FacePainter(
-                  face: C.primary,
-                  edge: C.primaryInk,
+              painter: MokPainter(
+                  band: bandColorFor(c.progress.rank),
+                  mood: walking ? MokMood.joy : MokMood.happy,
+                  squash: squash.clamp(-1.0, 1.0),
+                  sway: _idle.value,
+                  shadow: !walking,
                   blink: _idle.value > 0.94),
             ),
           ),
@@ -514,17 +533,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         builder: (context, _) => Column(children: [
           _round(
               Fx.I.sound ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-              Fx.I.sound ? '소리 끄기' : '소리 켜기',
+              Fx.I.sound ? L('소리 끄기', 'Sound off') : L('소리 켜기', 'Sound on'),
               Fx.I.toggleSound,
               on: Fx.I.sound),
           const SizedBox(height: 10),
           _round(
               Fx.I.haptics ? Icons.vibration_rounded : Icons.mobile_off_rounded,
-              Fx.I.haptics ? '진동 끄기' : '진동 켜기',
+              Fx.I.haptics
+                  ? L('진동 끄기', 'Vibration off')
+                  : L('진동 켜기', 'Vibration on'),
               Fx.I.toggleHaptics,
               on: Fx.I.haptics),
           const SizedBox(height: 10),
-          _round(Icons.question_mark_rounded, '게임 방법', _showHowTo),
+          _round(Icons.question_mark_rounded, L('게임 방법', 'How to play'),
+              _showHowTo),
         ]),
       ),
     ]);
@@ -569,7 +591,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 _away < 0
                     ? Icons.keyboard_arrow_up_rounded
                     : Icons.keyboard_arrow_down_rounded,
-                '내 위치로',
+                L('내 위치로', 'Back to my stage'),
                 () => _scrollTo(_current)),
           ),
         Center(
@@ -595,6 +617,17 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   ),
           ),
         ),
+        _Press(
+          key: const ValueKey('daily'),
+          onTap: () {
+            Fx.I.play(Snd.tap);
+            c.dailyDone
+                ? showDailyResult(context, c)
+                : _afterTutorial(c.startDaily);
+          },
+          child: DailyCard(c: c),
+        ),
+        const SizedBox(height: 10),
         _Press(
           key: const ValueKey('play'),
           onTap: () => _tapStage(_current),
@@ -627,7 +660,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: ts(18, w: FontWeight.w800, c: Colors.white)),
-                    Text('목표 $target점',
+                    Text(L('목표 $target점', 'Goal $target'),
                         style: ts(12, w: FontWeight.w400, c: C.nightText)),
                   ],
                 ),
@@ -650,7 +683,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                       size: 25,
                       color: def.boss ? const Color(0xFF431407) : _ink),
                   const SizedBox(width: 3),
-                  Text(done ? '다시 도전' : '도전',
+                  Text(done ? L('다시 도전', 'Replay') : L('도전', 'Play'),
                       style: ts(18,
                           w: FontWeight.w800,
                           c: def.boss ? const Color(0xFF431407) : _ink)),
@@ -688,7 +721,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 ...body,
                 const SizedBox(height: 16),
                 BigButton(
-                    label: '확인',
+                    label: L('확인', 'OK'),
                     height: 50,
                     onTap: () => Navigator.of(context).pop()),
               ],
@@ -718,33 +751,26 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void _showRecord() {
     final p = c.progress;
     final n = stageDefs.length;
-    _popup('내 기록', [
-      _row(Icons.workspace_premium_rounded, C.primaryInk, '급수',
+    _popup(L('내 기록', 'My record'), [
+      _row(Icons.workspace_premium_rounded, C.primaryInk, L('급수', 'Rank'),
           rankLabel(p.rank)),
-      _row(Icons.flag_rounded, C.rival, '깬 스테이지',
+      _row(Icons.flag_rounded, C.rival, L('깬 스테이지', 'Stages cleared'),
           '${p.maxCleared.clamp(0, n)} / $n'),
-      _row(Icons.star_rounded, C.gold, '모은 별', '${p.totalStars(n)} / ${n * 3}'),
-      _row(Icons.bolt_rounded, const Color(0xFF0EA5E9), '최고 점수',
-          p.bestScore == 0 ? '-' : '${p.bestScore}'),
-      _row(Icons.circle, C.primary, '해금한 돌',
+      _row(Icons.star_rounded, C.gold, L('모은 별', 'Stars'),
+          '${p.totalStars(n)} / ${n * 3}'),
+      _row(Icons.bolt_rounded, const Color(0xFF0EA5E9),
+          L('최고 점수', 'Best score'), p.bestScore == 0 ? '-' : '${p.bestScore}'),
+      _row(Icons.circle, C.primary, L('해금한 돌', 'Stones unlocked'),
           '${p.pool.length} / ${p.totalStoneKinds}'),
-      _row(Icons.replay_rounded, C.muted, '통과한 판',
+      _row(Icons.replay_rounded, C.muted, L('통과한 판', 'Runs cleared'),
           '${p.runsCleared} / ${p.runsFinished}'),
     ]);
   }
 
-  void _showHowTo() => _popup('게임 방법', [
-        _row(Icons.touch_app_rounded, C.primaryInk, '매 턴 돌 3개 중 하나를 골라 판에 두세요.',
-            ''),
-        _row(Icons.linear_scale_rounded, C.gold,
-            '3목 3점 · 4목 4점 · 5목 10점. 판이 가득 차면 줄마다 점수가 터져요.', ''),
-        _row(Icons.remove_circle_rounded, C.rival, '라이벌 줄은 점수에서 빠져요. 막아 주세요!',
-            ''),
-        _row(Icons.auto_awesome_rounded, const Color(0xFFA855F7),
-            '5수마다 유물을 하나 골라 이번 판을 키워요.', ''),
-        _row(Icons.flag_rounded, C.primaryInk, '목표 점수를 넘기면 통과! 2배를 넘기면 별 3개.',
-            ''),
-      ]);
+  void _showHowTo() {
+    Fx.I.play(Snd.tap);
+    c.openTutorial();
+  }
 }
 
 /// 누르면 살짝 눌리는 버튼.
