@@ -18,7 +18,7 @@ void main() {
     return c;
   }
 
-  test('구석돌: 구석 칸에 초록 ×4, 가운데는 표시 없음', () async {
+  test('구석돌: 구석 칸에 초록 ×8, 가운데는 표시 없음', () async {
     final c = await fresh();
     final s = c.stage!;
     s.shop = [StoneKind.corner, StoneKind.corner, StoneKind.corner];
@@ -27,11 +27,11 @@ void main() {
     final corner = h[b.index(0, 0)];
     expect(corner, isNotNull);
     expect(corner!.fires, isFalse);
-    expect(corner.label, '×4');
+    expect(corner.label, '×8');
     expect(h[b.index(2, 2)], isNull);
   });
 
-  test('삼목돌: 3목이 되는 칸에 금색 +3', () async {
+  test('삼목돌: 3목이 되는 칸에 금색 +5', () async {
     final c = await fresh();
     final s = c.stage!;
     final b = s.board;
@@ -41,7 +41,7 @@ void main() {
     final hint = c.placementHints[b.index(2, 0)];
     expect(hint, isNotNull);
     expect(hint!.fires, isTrue);
-    expect(hint.label, '+3');
+    expect(hint.label, '+5');
   });
 
   test('기본돌을 고르면 힌트 없음', () async {
@@ -50,7 +50,7 @@ void main() {
     expect(c.placementHints, isEmpty);
   });
 
-  test('판 위 돌 효과 점수: 줄 밖 탐욕돌은 −15, 3목 안 배율돌은 +', () async {
+  test('판 위 돌 효과 점수: 줄 밖 탐욕돌은 −30, 3목 안 배율돌은 +', () async {
     final c = await fresh();
     final b = c.stage!.board;
     final greed = b.index(5, 5);
@@ -61,7 +61,7 @@ void main() {
     }
     b.kinds[b.index(1, 0)] = StoneKind.mult;
     final g = c.effectGains;
-    expect(g[greed], -15);
+    expect(g[greed], -30);
     expect(g[b.index(1, 0)], 3);
   });
 }

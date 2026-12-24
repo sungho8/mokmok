@@ -75,11 +75,11 @@ void main() {
       expect(mineTotal(make(['MMM'], {(0, 0): StoneKind.dragon})), 3);
       expect(mineTotal(make(['MMMMM'], {(0, 0): StoneKind.dragon})), 50);
     });
-    test('톱니돌: 돌과 유물의 + 점수를 두 배로', () {
+    test('톱니돌: 돌과 유물의 + 점수를 세 배로', () {
       final b =
           make(['MMM'], {(0, 0): StoneKind.gear, (1, 0): StoneKind.three});
-      expect(mineTotal(b), 3 + 6);
-      expect(mineTotal(b, {Relic.aesthete}), 3 + 12);
+      expect(mineTotal(b), 3 + 15);
+      expect(mineTotal(b, {Relic.aesthete}), 3 + 24);
     });
     test('배수진돌: 리롤이 남아 있으면 효과 없음', () {
       final b = make(['MMM'], {(0, 0): StoneKind.lastStand});
@@ -98,11 +98,11 @@ void main() {
       put(run, s, StoneKind.chain, 2, 0);
       expect(mineTotal(s.board), 3);
     });
-    test('선물돌: 리롤 +1', () {
+    test('선물돌: 리롤 +2', () {
       final (run, s) = game(['...']);
       final before = s.rerollsLeft;
       put(run, s, StoneKind.gift, 0, 0);
-      expect(s.rerollsLeft, before + 1);
+      expect(s.rerollsLeft, before + 2);
     });
     test('밀치기돌: 뒤가 빈 라이벌만 밀린다', () {
       final (run, s) = game(['.....', '.R.RR', '.....']);
@@ -126,7 +126,7 @@ void main() {
       expect(b.cells.where((c) => c == Cell.rival).length, 1);
       expect(s.guarded, {0, 2, 4});
       expect(b.captured, 3);
-      expect(Scorer.score(b, {Relic.bounty}).bonusTotal, 18);
+      expect(Scorer.score(b, {Relic.bounty}).bonusTotal, 30);
     });
     test('미리보기와 실제로 둔 결과가 같다', () {
       final rng = Random(3);
@@ -164,17 +164,17 @@ void main() {
     int bonus(Board b, Relic r) => Scorer.score(b, {r}).bonusTotal;
     test('네 귀퉁이·나침반·대가족', () {
       final full = make(['MMM', 'MMM', 'MMM']);
-      expect(bonus(full, Relic.corners), 4 * 6);
-      expect(bonus(full, Relic.compass), 20);
-      expect(bonus(full, Relic.bigFamily), 0); // 8줄
-      expect(bonus(make(['MMMM', 'MMMM', 'MMMM']), Relic.bigFamily), 25);
+      expect(bonus(full, Relic.corners), 4 * 20);
+      expect(bonus(full, Relic.compass), 60);
+      expect(bonus(full, Relic.bigFamily), 60); // 8줄
+      expect(bonus(make(['MMM', '.M.', '.M.']), Relic.bigFamily), 0);
     });
     test('짝수의 법칙·기본기·피날레', () {
       expect(mineTotal(make(['MMMM']), {Relic.evenRows}), 9);
       expect(mineTotal(make(['MMMMM']), {Relic.evenRows}), 10);
       expect(
           mineTotal(make(['MMM'], {(0, 0): StoneKind.shield}), {Relic.basics}),
-          3 + 4);
+          3 + 8);
       final b = make(['MMM.MMM']);
       b.placedAt.addAll({0: 1, 1: 2, 2: 3, 4: 4, 5: 5, 6: 10});
       expect(mineTotal(b, {Relic.finale}), 3 + 6);
@@ -188,8 +188,8 @@ void main() {
         (2, 0): StoneKind.shield,
         (4, 0): StoneKind.thief,
       });
-      expect(bonus(b, Relic.pairs), 10);
-      expect(bonus(b, Relic.diversity), 4);
+      expect(bonus(b, Relic.pairs), 15);
+      expect(bonus(b, Relic.diversity), 6);
     });
     test('앙코르: 가장 큰 줄을 한 번 더, 판 배율도 그대로', () {
       final b = make(['MMM.MMMMM'])..pointScale = 4;
@@ -198,17 +198,18 @@ void main() {
     test('황금 손길·연금술: 빈칸이 황금 칸이 된다', () {
       final (run, s) = game(['MM...', '.....', '.....']);
       run.takeRelic(s, Relic.gilded);
-      expect(s.board.gold, {2});
+      expect(s.board.gold.length, 2);
+      expect(s.board.gold, contains(2));
       run.takeRelic(s, Relic.alchemy);
-      expect(s.board.gold.length, 4);
+      expect(s.board.gold.length, 7);
       // 스테이지 정의의 판은 건드리지 않는다.
       expect(stageDefs[0].build().gold, isEmpty);
     });
-    test('휴전: 라이벌의 세 수를 쉰다', () {
+    test('휴전: 라이벌의 네 수를 쉰다', () {
       final (run, s) = game(['.....']);
       run.takeRelic(s, Relic.truce);
-      expect([for (var k = 0; k < 4; k++) run.restRival(s)],
-          [true, true, true, false]);
+      expect([for (var k = 0; k < 5; k++) run.restRival(s)],
+          [true, true, true, true, false]);
     });
     test('올인: 리롤을 다 쓰고 4등급으로 채운다', () {
       final run =
@@ -217,6 +218,62 @@ void main() {
       run.takeRelic(s, Relic.allIn);
       expect(s.rerollsLeft, 0);
       expect(s.shop.map((k) => stoneDefs[k]!.tier).toSet(), {4});
+    });
+  });
+
+  group('밸런스 조정 (2026-12-24)', () {
+    test('장벽돌·바리케이드: 다른 빈칸이 있는 한 라이벌이 못 둔다', () {
+      final (run, s) = game(['.....', '.....', '.....']);
+      put(run, s, StoneKind.barrier, 2, 1);
+      final b = s.board;
+      expect(b.reserved.length, 2);
+      expect(b.cells.where((c) => c == Cell.lock), isEmpty);
+      expect(run.rivalCandidates(s).toSet().intersection(b.reserved), isEmpty);
+      run.takeRelic(s, Relic.barricade);
+      expect(b.reserved.length, 5);
+      // 남은 칸이 전용 칸뿐이면 라이벌도 둘 수 있다 (판이 멈추지 않게).
+      for (final i in b.empties) {
+        if (!b.reserved.contains(i)) b.cells[i] = Cell.rival;
+      }
+      expect(run.rivalCandidates(s).toSet(), b.reserved);
+    });
+    test('배율 증폭: 모든 돌의 배율 +1, 유물 배율은 그대로', () {
+      final b = make(['MMM'], {(0, 0): StoneKind.endStone});
+      expect(mineTotal(b, {Relic.amplifier}), 9);
+      expect(mineTotal(b, {Relic.amplifier, Relic.finale}), 9 * 2);
+    });
+    test('흡수 결계: 라이벌 줄 점수의 2배', () {
+      final b = make(['RRR..', 'RRRRR']);
+      final r = Scorer.score(b, {Relic.absorbWard});
+      expect(r.total, (3 + 10) * 2);
+    });
+    test('막차돌: 빈칸 10개 이하일 때', () {
+      var (run, s) = game(['MM........']);
+      put(run, s, StoneKind.lastCar, 2, 0);
+      expect(mineTotal(s.board), 15);
+      (run, s) = game(['MM...........']);
+      put(run, s, StoneKind.lastCar, 2, 0);
+      expect(mineTotal(s.board), 3); // 빈칸 11개일 때
+    });
+    test('상점을 채우는 유물은 잠가 둔다', () {
+      for (final r in [Relic.reinforce, Relic.fortune, Relic.allIn]) {
+        final run =
+            RunState(rank: 18, pool: [...starterPool, ...unlockOrder], seed: 2);
+        final s = run.startStage();
+        run.takeRelic(s, r);
+        expect(s.locked, isTrue, reason: r.name);
+        final rest = s.shop.skip(1).toList();
+        run.place(s, 0);
+        expect(s.shop.skip(1), rest, reason: r.name);
+      }
+    });
+    test('설명은 짧게', () {
+      expect([
+        for (final d in stoneDefs.values)
+          if (d.effect.length > 24) d.effect,
+        for (final d in relicDefs.values)
+          if (d.effect.length > 24) d.effect,
+      ], isEmpty);
     });
   });
 

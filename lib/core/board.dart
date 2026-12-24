@@ -25,6 +25,9 @@ class Board {
   /// 황금 칸: 이 칸을 지나는 줄은 (내 줄도 라이벌 줄도) 점수 2배.
   Set<int> gold = {};
 
+  /// 내 전용 칸: 다른 빈칸이 있는 한 라이벌이 두지 못한다 (장벽돌·바리케이드).
+  Set<int> reserved = {};
+
   /// 잠긴 칸을 얼음으로 그린다 (녹는 얼음 판).
   bool icy = false;
 
@@ -324,6 +327,7 @@ class Board {
     ..wrapX = wrapX
     ..wrapY = wrapY
     ..gold = gold
+    ..reserved = reserved
     ..icy = icy
     ..captured = captured
     ..rivalScale = rivalScale

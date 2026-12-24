@@ -62,16 +62,16 @@ void main() {
       expect(mineTotal(b), 3 + 10);
     });
 
-    test('고독돌: 라이벌이 붙으면 무효', () {
-      final b = make(['MMM', '...'], {(0, 0): StoneKind.lonely});
+    test('고독돌: 라이벌 하나까지는 괜찮다', () {
+      final b = make(['MMM', 'R..'], {(0, 0): StoneKind.lonely});
       expect(mineTotal(b), 9);
-      b.cells[b.index(0, 1)] = Cell.rival;
+      b.cells[b.index(1, 1)] = Cell.rival;
       expect(mineTotal(b), 3);
     });
 
     test('구석돌: 두 면이 벽', () {
       final b = make(['MMM', '...'], {(0, 0): StoneKind.corner});
-      expect(mineTotal(b), 12);
+      expect(mineTotal(b), 24);
     });
 
     test('적진돌: 라이벌 5개 이상이면 ×6', () {
@@ -79,9 +79,17 @@ void main() {
       expect(mineTotal(b), 3 * 6);
     });
 
-    test('무인도돌: 주변이 벽·라이벌뿐이면 +25', () {
+    test('무인도돌: 옆에 내 돌이 1개 이하면 +50', () {
       final b = make(['MR', 'RR'], {(0, 0): StoneKind.island});
-      expect(Scorer.score(b, {}).bonusTotal, 25);
+      expect(Scorer.score(b, {}).bonusTotal, 50);
+      expect(
+          Scorer.score(make(['MM', 'RR'], {(0, 0): StoneKind.island}), {})
+              .bonusTotal,
+          50);
+      expect(
+          Scorer.score(make(['MM', 'MR'], {(0, 0): StoneKind.island}), {})
+              .bonusTotal,
+          0);
     });
   });
 
@@ -89,12 +97,12 @@ void main() {
     test('끝돌은 끝에서만, 심장돌은 가운데에서만', () {
       expect(mineTotal(make(['MMM'], {(0, 0): StoneKind.endStone})), 6);
       expect(mineTotal(make(['MMM'], {(1, 0): StoneKind.endStone})), 3);
-      expect(mineTotal(make(['MMM'], {(1, 0): StoneKind.heart})), 9);
+      expect(mineTotal(make(['MMM'], {(1, 0): StoneKind.heart})), 12);
       expect(mineTotal(make(['MMMM'], {(1, 0): StoneKind.heart})), 4);
     });
 
     test('벽끝돌: 양 끝이 벽', () {
-      expect(mineTotal(make(['MMM'], {(0, 0): StoneKind.wallEnd})), 12);
+      expect(mineTotal(make(['MMM'], {(0, 0): StoneKind.wallEnd})), 15);
       expect(mineTotal(make(['MMM.'], {(0, 0): StoneKind.wallEnd})), 3);
     });
 
@@ -113,52 +121,54 @@ void main() {
       expect(mineTotal(b), 3 + 6 + 2);
     });
 
-    test('완벽오목돌: 5목 전부 특수 돌이면 ×10', () {
+    test('완벽오목돌: 특수 돌 3개부터 ×10', () {
       final b = make([
         'MMMMM'
       ], {
         (0, 0): StoneKind.perfect,
         (1, 0): StoneKind.decoy,
         (2, 0): StoneKind.decoy,
-        (3, 0): StoneKind.decoy,
-        (4, 0): StoneKind.decoy,
       });
       expect(mineTotal(b), 100);
+      b.kinds[2] = StoneKind.basic;
+      expect(mineTotal(b), 10);
     });
   });
 
   group('라이벌 견제', () {
-    test('방패돌이 끝을 막은 라이벌 줄은 0점', () {
+    test('방패돌이 끝을 막은 라이벌 줄은 0점, 줄마다 +20', () {
       final b = make(['MRRR'], {(0, 0): StoneKind.shield});
-      expect(Scorer.score(b, {}).rivalTotal, 0);
+      expect(Scorer.score(b, {}).total, 20);
     });
 
-    test('도둑돌: 막은 라이벌 줄 점수만큼 보너스', () {
+    test('도둑돌: 막은 라이벌 줄 점수의 8배', () {
       final b = make(['MRRRR'], {(0, 0): StoneKind.thief});
       final r = Scorer.score(b, {});
       expect(r.rivalTotal, 4);
-      expect(r.bonusTotal, 4);
+      expect(r.bonusTotal, 32);
     });
 
-    test('저주돌 옆 라이벌 줄은 0점', () {
-      final b = make(['RRR', '..M'], {(2, 1): StoneKind.curse});
-      expect(Scorer.score(b, {}).rivalTotal, 0);
+    test('저주돌: 옆 라이벌 줄은 0점, 그 수만큼 배율', () {
+      final b = make(['RRR', 'MMM', '...', 'RRR'], {(2, 1): StoneKind.curse});
+      final r = Scorer.score(b, {});
+      expect(r.rivalTotal, 3); // 떨어진 줄은 그대로
+      expect(r.mineTotal, 3 * 2);
     });
   });
 
   group('도박', () {
-    test('동전돌: 실패하면 0, 행운의 여신이면 늘 ×4', () {
+    test('동전돌: 실패하면 0, 행운의 여신이면 늘 ×3', () {
       final b = make(['MMM'], {(0, 0): StoneKind.coin});
       b.tags[0] = 0;
       expect(mineTotal(b), 0);
-      expect(mineTotal(b, {Relic.fortune}), 12);
+      expect(mineTotal(b, {Relic.fortune}), 9);
       b.tags[0] = 1;
-      expect(mineTotal(b), 12);
+      expect(mineTotal(b), 9);
     });
 
-    test('탐욕돌: 줄에 없으면 −15', () {
+    test('탐욕돌: 줄에 없으면 −30', () {
       final b = make(['M..'], {(0, 0): StoneKind.greed});
-      expect(Scorer.score(b, {}).total, -15);
+      expect(Scorer.score(b, {}).total, -30);
     });
 
     test('역전돌: 목표보다 낮을 때만 ×4', () {
@@ -193,14 +203,14 @@ void main() {
       expect(b.cells[1], Cell.mine);
     });
 
-    test('삼연돌: 기본돌 3개를 두고 나서 턴이 끝남', () {
+    test('삼연돌: 3개를 두고 나서 턴이 끝나고, 각각 +4', () {
       final run = RunState(rank: 18, pool: starterPool, seed: 1);
       final b = make(['.....']);
       final s = stage(b, StoneKind.triple);
       expect(run.place(s, 0)!.turnDone, isFalse);
       expect(run.place(s, 1)!.turnDone, isFalse);
       expect(run.place(s, 2)!.turnDone, isTrue);
-      expect(b.kinds[0], StoneKind.basic);
+      expect(mineTotal(b), 3 + 12);
     });
 
     test('시한폭탄돌: 4턴 뒤 주변 돌을 지움', () {
@@ -221,7 +231,7 @@ void main() {
       expect(b.kinds[b.index(1, 1)], StoneKind.basic);
     });
 
-    test('눈덩이돌: n번째면 +n', () {
+    test('눈덩이돌: n번째면 +3n', () {
       final run = RunState(rank: 18, pool: starterPool, seed: 1);
       final b = make(['.....']);
       final s = stage(b, StoneKind.snowball);
@@ -229,7 +239,7 @@ void main() {
         run.place(s, i);
         s.shop = [StoneKind.snowball, StoneKind.snowball, StoneKind.snowball];
       }
-      expect(mineTotal(b), 3 + 1 + 2 + 3);
+      expect(mineTotal(b), 3 + 3 + 6 + 9);
     });
   });
 
@@ -247,14 +257,14 @@ void main() {
       expect(b.cells[0], Cell.rival);
     });
 
-    test('가지치기: 라이벌 4목 이상은 절반', () {
+    test('가지치기: 라이벌 4목 이상은 감점 대신 +10', () {
       final b = make(['RRRRR']);
-      expect(Scorer.score(b, {Relic.prune}).rivalTotal, 5);
+      expect(Scorer.score(b, {Relic.prune}).total, 10);
     });
 
-    test('저금통: 남은 리롤 1회당 +8', () {
+    test('저금통: 남은 리롤 1회당 +15', () {
       final b = make(['...']);
-      expect(Scorer.score(b, {Relic.piggy}, rerollsLeft: 2).bonusTotal, 16);
+      expect(Scorer.score(b, {Relic.piggy}, rerollsLeft: 2).bonusTotal, 30);
     });
 
     test('황금 비율: 배율이 둘 이상 붙은 줄 ×2', () {

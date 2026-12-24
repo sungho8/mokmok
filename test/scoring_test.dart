@@ -56,10 +56,10 @@ void main() {
     expect(Scorer.findLines(b, Cell.mine), isEmpty);
   });
 
-  test('더하기 먼저, 곱하기 나중: 삼목돌 + 배율돌 3목 = (3+3)×2', () {
+  test('더하기 먼저, 곱하기 나중: 삼목돌 + 배율돌 3목 = (3+5)×2', () {
     final b =
         _board(['MMM'], {(0, 0): StoneKind.three, (1, 0): StoneKind.mult});
-    expect(Scorer.score(b, {}).total, 12);
+    expect(Scorer.score(b, {}).total, 16);
   });
 
   test('배율돌 두 개면 ×4', () {
@@ -86,14 +86,14 @@ void main() {
     expect(Scorer.score(b, {}).total, 16);
   });
 
-  test('오목 순혈: 5목만 인정하고 ×3', () {
+  test('오목 순혈: 5목 ×6, 3목은 0점', () {
     final b = _board(['MMMMM', '.....', 'MMM..']);
-    expect(Scorer.score(b, {Relic.purist}).total, 30);
+    expect(Scorer.score(b, {Relic.purist}).total, 60);
   });
 
-  test('교차로 유물: 두 줄 이상에 속한 돌 1개당 +5', () {
+  test('교차로 유물: 두 줄 이상에 속한 돌 1개당 +6', () {
     final b = _board(['MMM', '.M.', '.M.']);
-    expect(Scorer.score(b, {Relic.crossroad}).total, 3 + 3 + 5);
+    expect(Scorer.score(b, {Relic.crossroad}).total, 3 + 3 + 6);
   });
 
   test('쌍돌은 두 번 둔 뒤에 턴이 끝난다', () {
@@ -134,32 +134,32 @@ void main() {
       expect(Scorer.score(b, {Relic.center}).total, 3 + 3 * 2);
     });
 
-    test('끝없는 줄: 6목 = 18', () {
+    test('끝없는 줄: 6목 = 30', () {
       final b = _board(['MMMMMM']);
-      expect(Scorer.score(b, {Relic.endless}).total, 18);
+      expect(Scorer.score(b, {Relic.endless}).total, 30);
     });
 
-    test('물량 공세: 내 줄 1개당 +2', () {
+    test('물량 공세: 내 줄 1개당 +5', () {
       final b = _board(['MMM', '...', 'MMM']);
       final r = Scorer.score(b, {Relic.volume});
-      expect(r.total, 3 + 3 + 4);
-      expect(r.bonuses.single.value, 4);
+      expect(r.total, 3 + 3 + 10);
+      expect(r.bonuses.single.value, 10);
     });
 
-    test('철벽: 라이벌 3목은 감점 없음, 4목은 그대로', () {
+    test('철벽: 라이벌 줄 감점 없음', () {
       final b = _board(['RRR..', 'RRRR.', 'MMMM.']);
       expect(Scorer.score(b, {}).total, 4 - 3 - 4);
-      expect(Scorer.score(b, {Relic.wall}).total, 4 - 4);
+      expect(Scorer.score(b, {Relic.wall}).total, 4);
     });
 
-    test('보급: 리롤 3회 추가', () {
+    test('보급: 리롤 4회 추가', () {
       final run = RunState(rank: 18, pool: starterPool, seed: 3);
       final s = run.startStage();
       run.takeRelic(s, Relic.supply);
-      expect(s.rerollsLeft, rerollsPerStage + 3);
+      expect(s.rerollsLeft, rerollsPerStage + 4);
     });
 
-    test('기습: 가장 긴 라이벌 줄부터 2개 제거', () {
+    test('기습: 가장 긴 라이벌 줄부터 3개 제거', () {
       final run = RunState(rank: 18, pool: starterPool, seed: 4);
       final s = run.startStage();
       for (var x = 0; x < 4; x++) {
@@ -167,16 +167,16 @@ void main() {
       }
       s.board.cells[s.board.index(0, 5)] = Cell.rival;
       final removed = run.takeRelic(s, Relic.ambush);
-      expect(removed.length, 2);
+      expect(removed.length, 3);
       expect(s.board.yOf(removed.first), 0);
-      expect(s.board.cells.where((c) => c == Cell.rival).length, 3);
+      expect(s.board.cells.where((c) => c == Cell.rival).length, 2);
     });
 
-    test('고급 상점: 1등급 확률을 2·3등급으로 옮긴다', () {
+    test('고급 상점: 1등급이 안 나온다 옮긴다', () {
       final run = RunState(rank: 18, pool: starterPool, seed: 5);
       expect(run.odds, [72, 22, 6, 0]);
       run.relics.add(Relic.luxury);
-      expect(run.odds, [42, 37, 21, 0]);
+      expect(run.odds, [0, 58, 42, 0]);
     });
   });
 

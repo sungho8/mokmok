@@ -121,12 +121,12 @@ void main() {
   }
   testWidgets('intro_50', (t) => shot(t, 'intro_50', (c) => c.startStage(49)));
   testWidgets('sheet', (t) async {
-    t.view.physicalSize = const Size(1500, 1500);
+    t.view.physicalSize = const Size(1760, 3000);
     t.view.devicePixelRatio = 2;
     addTearDown(t.view.reset);
     Widget cell(Widget icon, String name, String text) => SizedBox(
-        width: 140,
-        height: 112,
+        width: 118,
+        height: 104,
         child: Column(children: [
           icon,
           const SizedBox(height: 4),
@@ -142,10 +142,17 @@ void main() {
             body: Padding(
                 padding: const EdgeInsets.all(20),
                 child: Wrap(children: [
-                  for (final k in StoneKind.values.skip(50))
-                    cell(StoneView(kind: k, size: 44, cut: Colors.white),
-                        stoneDefs[k]!.name, stoneDefs[k]!.effect),
-                  for (final r in Relic.values.skip(36))
+                  for (final k in ([...StoneKind.values]..sort((a, b) =>
+                      stoneDefs[a]!.tier.compareTo(stoneDefs[b]!.tier))))
+                    cell(
+                        StoneView(kind: k, size: 44, cut: Colors.white),
+                        '${stoneDefs[k]!.name} ${stoneDefs[k]!.tier}',
+                        stoneDefs[k]!.effect),
+                  for (final r in ([...Relic.values]..sort((a, b) =>
+                      relicDefs[a]!
+                          .grade
+                          .index
+                          .compareTo(relicDefs[b]!.grade.index))))
                     cell(RelicIcon(r, size: 44), relicDefs[r]!.name,
                         relicDefs[r]!.effect),
                 ])))));

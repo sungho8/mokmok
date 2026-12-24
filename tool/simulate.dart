@@ -94,7 +94,14 @@ void main(List<String> args) {
       final ai = RivalAI(Random(g));
       final rng = Random(g + 999);
       final s = run.startStage();
+      var lockedAt = 0;
       while (!s.board.isFull) {
+        // 유물이 잠가 준 상점은 세 턴 동안 다 쓰고 푼다.
+        if (s.locked && lockedAt == 0) lockedAt = s.turn;
+        if (s.locked && s.turn >= lockedAt + 3) {
+          run.toggleLock(s);
+          lockedAt = 0;
+        }
         final order = List.of(s.shop)
           ..sort((a, c) => _rank(a).compareTo(_rank(c)));
         s.selected = s.shop.indexOf(order.first);

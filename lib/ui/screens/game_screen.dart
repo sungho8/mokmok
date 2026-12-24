@@ -173,7 +173,7 @@ class _GameScreenState extends State<GameScreen> {
                   canTapCell: (k) => c.run!.canPlace(s, k),
                   hints: hints,
                   gains: c.effectGains,
-                  guarded: s.guarded,
+                  guarded: {...s.guarded, ...s.board.reserved},
                 ),
               ),
               if (c.busy)

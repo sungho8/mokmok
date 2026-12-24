@@ -32,13 +32,13 @@ String? spotCondition(Board b, int i, StoneKind kind) {
     case StoneKind.siege:
       return rivalN > 0 ? '×${1 + rivalN}' : null;
     case StoneKind.lonely:
-      return rivalN == 0 ? '×3' : null;
+      return rivalN <= 1 ? '×3' : null;
     case StoneKind.glass:
-      return rivalN == 0 ? '×5' : null;
+      return rivalN <= 1 ? '×5' : null;
     case StoneKind.corner:
-      return b.isCornerCell(i) ? '×4' : null;
+      return b.isCornerCell(i) ? '×8' : null;
     case StoneKind.balance:
-      return mineN > 0 && mineN == rivalN ? '×3' : null;
+      return mineN > 0 && (mineN - rivalN).abs() <= 1 ? '×4' : null;
     case StoneKind.packed:
       return mineN + rivalN == 8 ? '×4' : null;
     case StoneKind.enemyCamp:
@@ -46,10 +46,7 @@ String? spotCondition(Board b, int i, StoneKind kind) {
     case StoneKind.decoy:
       return rivalN > 0 ? '+${2 * rivalN}' : null;
     case StoneKind.island:
-      final alone = b
-          .neighbors8(x, y)
-          .every((p) => b.isWall(p.$1, p.$2) || b.at(p.$1, p.$2) == Cell.rival);
-      return alone ? '+25' : null;
+      return mineN <= 1 ? '+50' : null;
     case StoneKind.buddy:
       final n = b.specialNeighbors(i);
       return n > 0 ? '+${2 * n}' : null;
@@ -61,7 +58,9 @@ String? spotCondition(Board b, int i, StoneKind kind) {
     case StoneKind.polish:
       return b.neighbors8(x, y).any((p) =>
               b.at(p.$1, p.$2) == Cell.mine &&
-              b.kinds[b.indexAt(p.$1, p.$2)] == StoneKind.basic)
+              stoneDefs[b.kinds[b.indexAt(p.$1, p.$2)] ?? StoneKind.basic]!
+                      .tier ==
+                  1)
           ? ''
           : null;
     case StoneKind.meteor:

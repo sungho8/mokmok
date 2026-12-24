@@ -157,18 +157,19 @@ class RunState {
   bool get ranksUp => stageDef.number == 30 || isLastStage;
 
   /// 상점 등급 확률.
-  /// 고급 상점: 1등급 30%p를 2·3등급으로. 행운의 주머니: 1등급 10%p를 3·4등급으로.
+  /// 고급 상점: 1등급을 모두 2·3등급으로. 행운의 주머니: 1·2등급 10%p를 3·4등급으로.
   List<int> get odds {
     final o = tierOddsFor(stageDef.number);
     if (relics.contains(Relic.luxury)) {
-      final shift = min(30, o[0]);
-      o[0] -= shift;
+      final shift = o[0];
+      o[0] = 0;
       o[1] += shift ~/ 2;
       o[2] += shift - shift ~/ 2;
     }
     if (relics.contains(Relic.lucky)) {
-      final shift = min(10, o[0]);
-      o[0] -= shift;
+      final int a = min(10, o[0]), shift = a + min<int>(10 - a, o[1]);
+      o[0] -= a;
+      o[1] -= shift - a;
       o[2] += shift ~/ 2;
       o[3] += shift - shift ~/ 2;
     }
@@ -232,7 +233,7 @@ class RunState {
         : b.empties;
     final free = [
       for (final i in all)
-        if (!s.guarded.contains(i)) i
+        if (!s.guarded.contains(i) && !b.reserved.contains(i)) i
     ];
     return free.isEmpty ? all : free;
   }
@@ -399,10 +400,10 @@ class RunState {
     final b = s.board;
     switch (r) {
       case Relic.supply:
-        s.rerollsLeft += 3;
+        s.rerollsLeft += 4;
       case Relic.ambush:
         final removed = <int>[];
-        for (var k = 0; k < 2; k++) {
+        for (var k = 0; k < 3; k++) {
           final t = _longestRivalStone(b);
           if (t == null) break;
           b.removeRival(t);
@@ -411,23 +412,26 @@ class RunState {
         _settle(s);
         return removed;
       case Relic.firstStrike:
-        final t = _longestRivalStone(b);
-        if (t == null) return const [];
-        b.takeAsMine(t, StoneKind.basic, s.turn);
-        return [t];
-      case Relic.barricade:
-        final cells = <int>[];
+        final taken = <int>[];
         for (var k = 0; k < 2; k++) {
-          final t = _rivalWant(b, rivalCandidates(s));
-          if (t == null || b.empties.length <= 1) break;
-          b.cells[t] = Cell.lock;
-          cells.add(t);
+          final t = _longestRivalStone(b);
+          if (t == null) break;
+          b.takeAsMine(t, StoneKind.basic, s.turn);
+          taken.add(t);
         }
-        return cells;
+        return taken;
+      case Relic.barricade:
+        for (var k = 0; k < 3; k++) {
+          _reserve(b, b.empties);
+        }
       case Relic.reinforce:
-        s.shop = drawShop(minTier: 2, from: _rngFor(7, s.turn));
-        s.selected = 0;
-        s.shopAge = List.filled(s.def.shopSize, 0);
+        _fillShop(s, drawShop(minTier: 3, from: _rngFor(7, s.turn)));
+        s.rerollsLeft += 2;
+      case Relic.fortune:
+        _fillShop(s, [
+          for (var k = 0; k < s.def.shopSize; k++)
+            k.isEven ? StoneKind.dice : StoneKind.coin
+        ]);
       case Relic.timeTravel:
         final undone = <int>[];
         while (undone.length < 3 && s.rivalHistory.isNotEmpty) {
@@ -440,20 +444,33 @@ class RunState {
         _settle(s);
         return undone;
       case Relic.gilded:
-        _gild(b, 1);
+        _gild(b, 2);
       case Relic.alchemy:
-        _gild(b, 3);
+        _gild(b, 5);
       case Relic.truce:
-        s.truce += 3;
+        s.truce += 4;
       case Relic.allIn:
         s.rerollsLeft = 0;
-        s.shop = drawShop(minTier: 4, from: _rngFor(10, s.turn));
-        s.selected = 0;
-        s.shopAge = List.filled(s.def.shopSize, 0);
+        _fillShop(s, drawShop(minTier: 4, from: _rngFor(10, s.turn)));
       default:
         break;
     }
     return const [];
+  }
+
+  /// 상점을 채우고 잠근다. 잠겨 있으니 여러 턴에 걸쳐 다 쓸 수 있다.
+  void _fillShop(StageState s, List<StoneKind> shop) {
+    s.shop = shop;
+    s.selected = 0;
+    s.locked = true;
+    s.shopAge = List.filled(s.def.shopSize, 0);
+  }
+
+  /// 후보 가운데 라이벌이 가장 노리는 칸을 내 전용으로.
+  int? _reserve(Board b, Iterable<int> cands) {
+    final t = _rivalWant(b, cands.where((i) => !b.reserved.contains(i)));
+    if (t != null) b.reserved = {...b.reserved, t};
+    return t;
   }
 
   /// 라이벌이 가장 두고 싶어하는 칸.
@@ -524,7 +541,7 @@ class RunState {
   /// 확률로 정해지는 값(동전·주사위)은 정하지 않는다.
   Board previewPlace(StageState s, int cell, StoneKind kind) {
     final b = s.board.copy();
-    final counterHit = kind == StoneKind.counter && _blocksRivalFour(b, cell);
+    final counterHit = kind == StoneKind.counter && _blocksRivalRow(b, cell);
     final chained = b.touchesTurn(cell, s.turn - 1);
     b.takeAsMine(cell, kind, s.turn);
     switch (kind) {
@@ -533,9 +550,9 @@ class RunState {
       case StoneKind.snowball:
         b.tags[cell] = s.snowballs + 1;
       case StoneKind.patience:
-        if (s.locked && s.shopAge[s.selected] >= 3) b.tags[cell] = 1;
+        if (s.locked && s.shopAge[s.selected] >= 2) b.tags[cell] = 1;
       case StoneKind.lastCar:
-        if (b.isFull) b.tags[cell] = 1;
+        if (b.empties.length < 10) b.tags[cell] = 1;
       case StoneKind.counter:
         if (counterHit) b.tags[cell] = 1;
       case StoneKind.chain:
@@ -580,22 +597,29 @@ class RunState {
         }
         return (moved, const []);
       case StoneKind.polish:
-        // 줄을 가장 길게 잇고 있는 기본돌을 고른다.
-        int? best;
-        var bestV = -1.0;
-        for (final (nx, ny) in b.neighbors8(x, y)) {
-          if (b.at(nx, ny) != Cell.mine) continue;
-          final i = b.indexAt(nx, ny);
-          if ((b.kinds[i] ?? StoneKind.basic) != StoneKind.basic) continue;
-          final v = RivalAI.evaluate(b, i, Cell.mine, Cell.rival, def: 0);
-          if (v > bestV) {
-            bestV = v;
-            best = i;
-          }
+        // 줄을 길게 잇고 있는 일반 돌부터 2개.
+        final near = {
+          for (final (nx, ny) in b.neighbors8(x, y))
+            if (b.at(nx, ny) == Cell.mine) b.indexAt(nx, ny)
         }
-        if (best == null) return (const [], const []);
-        b.kinds[best] = StoneKind.mult;
-        return ([best], const []);
+            .where((i) =>
+                i != cell &&
+                stoneDefs[b.kinds[i] ?? StoneKind.basic]!.tier == 1)
+            .toList();
+        final value = {
+          for (final i in near)
+            i: RivalAI.evaluate(b, i, Cell.mine, Cell.rival, def: 0)
+        };
+        near.sort((a, c) {
+          final v = value[c]!.compareTo(value[a]!);
+          return v != 0 ? v : a.compareTo(c);
+        });
+        final got = near.take(2).toList();
+        for (final i in got) {
+          b.kinds[i] = StoneKind.mult;
+          b.tags.remove(i);
+        }
+        return (got, const []);
       case StoneKind.meteor:
         final hit = [
           for (var c = 0; c < b.width; c++)
@@ -618,10 +642,8 @@ class RunState {
       s.pending = stoneDefs[s.placing]!.placements;
     }
     final picked = s.placing!;
-    final kind = (picked == StoneKind.twin || picked == StoneKind.triple)
-        ? StoneKind.basic
-        : picked;
-    final counterHit = kind == StoneKind.counter && _blocksRivalFour(b, cell);
+    final kind = picked;
+    final counterHit = kind == StoneKind.counter && _blocksRivalRow(b, cell);
     final chained = b.touchesTurn(cell, s.turn - 1);
     if (b.cells[cell] == Cell.rival) b.captured++;
     b.cells[cell] = Cell.mine;
@@ -639,15 +661,15 @@ class RunState {
       case StoneKind.snowball:
         b.tags[cell] = ++s.snowballs;
       case StoneKind.patience:
-        if (s.locked && s.shopAge[s.selected] >= 3) b.tags[cell] = 1;
+        if (s.locked && s.shopAge[s.selected] >= 2) b.tags[cell] = 1;
       case StoneKind.lastCar:
-        if (b.isFull) b.tags[cell] = 1;
+        if (b.empties.length < 10) b.tags[cell] = 1;
       case StoneKind.counter:
         if (counterHit) b.tags[cell] = 1;
       case StoneKind.chain:
         if (chained) b.tags[cell] = 1;
       case StoneKind.gift:
-        s.rerollsLeft++;
+        s.rerollsLeft += 2;
       case StoneKind.coin:
         b.tags[cell] = _rngFor(2, s.turn).nextBool() ? 1 : 0;
       case StoneKind.dice:
@@ -675,11 +697,9 @@ class RunState {
           for (final (nx, ny) in b.neighbors8(x, y))
             if (b.at(nx, ny) == Cell.empty) b.indexAt(nx, ny)
         ];
-        // 마지막 빈칸은 잠그지 않는다 (판이 끝나야 하므로 상관없지만 내 칸을 남김).
-        final t = _rivalWant(b, around);
-        if (t != null && b.empties.length > 1) {
-          b.cells[t] = Cell.lock;
-          effects.add(t);
+        for (var k = 0; k < 2; k++) {
+          final t = _reserve(b, around);
+          if (t != null) effects.add(t);
         }
       case StoneKind.flip:
         final x = b.xOf(cell), y = b.yOf(cell);
@@ -771,8 +791,8 @@ class RunState {
     return out;
   }
 
-  /// 이 칸이 라이벌 4목 이상의 바로 끝인지 (반격돌).
-  bool _blocksRivalFour(Board b, int cell) {
+  /// 이 칸이 라이벌 3목 이상의 바로 끝인지 (반격돌).
+  bool _blocksRivalRow(Board b, int cell) {
     final x = b.xOf(cell), y = b.yOf(cell);
     for (final (dx, dy) in Scorer.dirs) {
       for (final sgn in const [1, -1]) {
@@ -783,7 +803,7 @@ class RunState {
           cx += dx * sgn;
           cy += dy * sgn;
         }
-        if (n >= 4) return true;
+        if (n >= 3) return true;
       }
     }
     return false;

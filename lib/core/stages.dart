@@ -114,8 +114,8 @@ class StageDef {
         <= 20 => 4,
         <= 30 => 8,
         // 라이벌이 하나인 판은 줄이 훨씬 많이 생겨 배율을 낮춘다.
-        <= 40 => rivalPerTurn == 1 ? 4 : 16,
-        _ => rivalPerTurn == 1 ? 8 : 32,
+        <= 40 => rivalPerTurn == 1 ? 2 : 16,
+        _ => rivalPerTurn == 1 ? 4 : 32,
       };
 
   /// 라이벌 줄 감점 배율. 라이벌이 한 턴에 여러 개 두면 줄어든다.
@@ -225,63 +225,63 @@ final List<StageDef> stageDefs = [
       name: L('기본 판', 'First Board'),
       build: () => _square(6),
       strength: _weak,
-      baseTarget: 150),
+      baseTarget: 180),
   StageDef(
       number: 2,
       name: L('잠긴 칸', 'Locked Cells'),
       build: () =>
           _withLocks(_square(7), const [(1, 1), (5, 1), (1, 5), (5, 5)]),
       strength: _weak,
-      baseTarget: 150),
+      baseTarget: 240),
   StageDef(
       number: 3,
       name: L('십자 판', 'Cross'),
       build: () => Board.cross(8, 2),
-      baseTarget: 220),
+      baseTarget: 490),
   StageDef(
       number: 4,
       name: L('선점된 판', 'Head Start'),
       build: () =>
           _withRivals(_square(7), const [(2, 2), (4, 2), (2, 4), (4, 4)]),
-      baseTarget: 120),
+      baseTarget: 330),
   StageDef(
       number: 5,
       name: L('중력', 'Gravity'),
       build: () => _square(7),
       rules: const {StageRule.gravity},
       boss: true,
-      baseTarget: 240),
+      baseTarget: 900),
   // ── 6~10 ──
   StageDef(
       number: 6,
       name: L('구멍 판', 'Holes'),
       build: () => _withHoles(
           _square(7), const [(3, 2), (2, 3), (3, 3), (4, 3), (3, 4)]),
-      baseTarget: 160),
+      baseTarget: 300),
   StageDef(
       number: 7,
       name: L('좁은 상점', 'Tiny Shop'),
       build: () => _square(7),
       shopSize: 2,
-      baseTarget: 320),
+      baseTarget: 690),
   StageDef(
       number: 8,
       name: L('이끼', 'Moss'),
       build: () => _withLocks(_square(7), const [(0, 3), (6, 3)]),
       rules: const {StageRule.moss},
-      baseTarget: 180),
+      baseTarget: 410),
   StageDef(
       number: 9,
       name: L('마름모 판', 'Diamond'),
       build: () => _diamond(9),
-      baseTarget: 220),
+      baseTarget: 580),
   StageDef(
       number: 10,
       name: L('금수', 'No Doubles'),
       build: () => Board.cross(7, 1),
       rules: const {StageRule.renju},
       boss: true,
-      baseTarget: 330),
+      baseTarget: 750),
   // ── 11~20: 라이벌 2개 (감점 ×0.5) ──
   StageDef(
       number: 11,
@@ -289,28 +289,28 @@ final List<StageDef> stageDefs = [
       build: () => _square(8),
       rivalPerTurn: 2,
       strength: _weak,
-      baseTarget: 90),
+      baseTarget: 240),
   StageDef(
       number: 12,
       name: L('좌우 연결', 'Wraparound'),
       build: () => _square(8),
       rivalPerTurn: 2,
       rules: const {StageRule.wrap},
-      baseTarget: 130),
+      baseTarget: 380),
   StageDef(
       number: 13,
       name: L('리롤 없음', 'No Rerolls'),
       build: () => Board.cross(9, 2),
       rivalPerTurn: 2,
       rerolls: 0,
-      baseTarget: 90),
+      baseTarget: 320),
   StageDef(
       number: 14,
       name: L('중력 둘', 'Double Gravity'),
       build: () => _square(8),
       rivalPerTurn: 2,
       rules: const {StageRule.gravity},
-      baseTarget: 90),
+      baseTarget: 310),
   StageDef(
       number: 15,
       name: L('이끼 폭주', 'Moss Rush'),
@@ -320,19 +320,19 @@ final List<StageDef> stageDefs = [
       rules: const {StageRule.moss},
       mossEvery: 2,
       boss: true,
-      baseTarget: 70),
+      baseTarget: 170),
   StageDef(
       number: 16,
       name: L('큰 십자', 'Big Cross'),
       build: () => Board.cross(9, 1),
       rivalPerTurn: 2,
-      baseTarget: 200),
+      baseTarget: 540),
   StageDef(
       number: 17,
       name: L('큰 도넛', 'Big Donut'),
       build: () => _donut(9, 3),
       rivalPerTurn: 2,
-      baseTarget: 100),
+      baseTarget: 280),
   StageDef(
       number: 18,
       name: L('격자', 'Lattice'),
@@ -341,7 +341,7 @@ final List<StageDef> stageDefs = [
               for (final x in const [2, 4, 6]) (x, y)
           ]),
       rivalPerTurn: 2,
-      baseTarget: 80),
+      baseTarget: 250),
   StageDef(
       number: 19,
       name: L('포위', 'Surrounded'),
@@ -349,7 +349,7 @@ final List<StageDef> stageDefs = [
           _square(9), const [(4, 1), (1, 4), (7, 4), (4, 7), (2, 2), (6, 6)]),
       rivalPerTurn: 2,
       strength: _strong,
-      baseTarget: 170),
+      baseTarget: 540),
   StageDef(
       number: 20,
       name: L('중력 금수', 'Strict Gravity'),
@@ -357,7 +357,7 @@ final List<StageDef> stageDefs = [
       rivalPerTurn: 2,
       rules: const {StageRule.gravity, StageRule.renju},
       boss: true,
-      baseTarget: 120),
+      baseTarget: 420),
   // ── 21~25: 라이벌 3개 (감점 ×0.35) ──
   StageDef(
       number: 21,
@@ -365,20 +365,20 @@ final List<StageDef> stageDefs = [
       build: () => _square(9),
       rivalPerTurn: 3,
       strength: _weak,
-      baseTarget: 80),
+      baseTarget: 330),
   StageDef(
       number: 22,
       name: L('큰 좌우 연결', 'Big Wraparound'),
       build: () => _square(9),
       rivalPerTurn: 3,
       rules: const {StageRule.wrap},
-      baseTarget: 100),
+      baseTarget: 460),
   StageDef(
       number: 23,
       name: L('도넛 셋', 'Donut Trio'),
       build: () => _donut(9, 3),
       rivalPerTurn: 3,
-      baseTarget: 50),
+      baseTarget: 160),
   StageDef(
       number: 24,
       name: L('좁은 이끼', 'Mossy Shop'),
@@ -386,7 +386,7 @@ final List<StageDef> stageDefs = [
       rivalPerTurn: 3,
       shopSize: 2,
       rules: const {StageRule.moss},
-      baseTarget: 70),
+      baseTarget: 210),
   StageDef(
       number: 25,
       name: L('중력 셋', 'Triple Gravity'),
@@ -395,7 +395,7 @@ final List<StageDef> stageDefs = [
       strength: _strong,
       rules: const {StageRule.gravity},
       boss: true,
-      baseTarget: 110),
+      baseTarget: 480),
   // ── 26~30: 강한 라이벌 + 규칙 겹치기 ──
   StageDef(
       number: 26,
@@ -403,7 +403,7 @@ final List<StageDef> stageDefs = [
       build: () => _octagon(9),
       rivalPerTurn: 2,
       strength: _strong,
-      baseTarget: 220),
+      baseTarget: 560),
   StageDef(
       number: 27,
       name: L('포위된 고리', 'Besieged Ring'),
@@ -412,7 +412,7 @@ final List<StageDef> stageDefs = [
       rivalPerTurn: 2,
       strength: _strong,
       rules: const {StageRule.wrap},
-      baseTarget: 280),
+      baseTarget: 950),
   StageDef(
       number: 28,
       name: L('금수 도넛', 'Strict Donut'),
@@ -420,7 +420,7 @@ final List<StageDef> stageDefs = [
       rivalPerTurn: 2,
       strength: _strong,
       rules: const {StageRule.renju},
-      baseTarget: 130),
+      baseTarget: 350),
   StageDef(
       number: 29,
       name: L('이끼 맨손', 'Bare-Handed Moss'),
@@ -429,7 +429,7 @@ final List<StageDef> stageDefs = [
       strength: _strong,
       rerolls: 0,
       rules: const {StageRule.moss},
-      baseTarget: 90),
+      baseTarget: 270),
   StageDef(
       number: 30,
       name: L('별밤 보스', 'Night Boss'),
@@ -439,7 +439,7 @@ final List<StageDef> stageDefs = [
       rules: const {StageRule.gravity, StageRule.renju, StageRule.moss},
       mossEvery: 4,
       boss: true,
-      baseTarget: 250),
+      baseTarget: 780),
   // ── 31~35 구름 섬: 황금 칸 · 따라쟁이 ──
   StageDef(
       number: 31,
@@ -447,7 +447,7 @@ final List<StageDef> stageDefs = [
       build: () =>
           _withGold(_square(7), const [(1, 1), (5, 1), (3, 3), (1, 5), (5, 5)]),
       rules: const {StageRule.gold},
-      baseTarget: 1060),
+      baseTarget: 3130),
   StageDef(
       number: 32,
       name: L('황금 십자', 'Golden Cross'),
@@ -455,13 +455,13 @@ final List<StageDef> stageDefs = [
           Board.cross(9, 2), const [(4, 0), (0, 4), (4, 4), (8, 4), (4, 8)]),
       rivalPerTurn: 2,
       rules: const {StageRule.gold},
-      baseTarget: 200),
+      baseTarget: 610),
   StageDef(
       number: 33,
       name: L('따라쟁이', 'Copycat'),
       build: () => _square(7),
       rules: const {StageRule.copycat},
-      baseTarget: 1690),
+      baseTarget: 8220),
   StageDef(
       number: 34,
       name: L('두 섬', 'Two Islands'),
@@ -478,7 +478,7 @@ final List<StageDef> stageDefs = [
           const [(4, 3)]),
       rivalPerTurn: 2,
       rules: const {StageRule.gold},
-      baseTarget: 100),
+      baseTarget: 260),
   StageDef(
       number: 35,
       name: L('황금 쟁탈전', 'Gold Rush'),
@@ -494,21 +494,21 @@ final List<StageDef> stageDefs = [
       strength: _strong,
       rules: const {StageRule.gold, StageRule.copycat},
       boss: true,
-      baseTarget: 340),
+      baseTarget: 1130),
   // ── 36~40 산호 바다: 물살 · 위아래 연결 ──
   StageDef(
       number: 36,
       name: L('물살', 'Tide'),
       build: () => _square(7),
       rules: const {StageRule.tide},
-      baseTarget: 790),
+      baseTarget: 2880),
   StageDef(
       number: 37,
       name: L('위아래 연결', 'Vertical Wrap'),
       build: () => _square(8),
       rivalPerTurn: 2,
       rules: const {StageRule.wrapY},
-      baseTarget: 260),
+      baseTarget: 880),
   StageDef(
       number: 38,
       name: L('물고기 판', 'Fish'),
@@ -524,7 +524,7 @@ final List<StageDef> stageDefs = [
       rivalPerTurn: 2,
       rules: const {StageRule.tide},
       eventEvery: 5,
-      baseTarget: 110),
+      baseTarget: 270),
   StageDef(
       number: 39,
       name: L('지구본', 'Globe'),
@@ -532,7 +532,7 @@ final List<StageDef> stageDefs = [
       rivalPerTurn: 2,
       strength: _strong,
       rules: const {StageRule.wrap, StageRule.wrapY},
-      baseTarget: 360),
+      baseTarget: 1250),
   StageDef(
       number: 40,
       name: L('소용돌이', 'Whirlpool'),
@@ -543,7 +543,7 @@ final List<StageDef> stageDefs = [
       rules: const {StageRule.tide, StageRule.gold},
       eventEvery: 3,
       boss: true,
-      baseTarget: 280),
+      baseTarget: 890),
   // ── 41~45 얼음 동굴: 녹는 얼음 ──
   StageDef(
       number: 41,
@@ -554,7 +554,7 @@ final List<StageDef> stageDefs = [
           ]),
       rules: const {StageRule.melt},
       eventEvery: 2,
-      baseTarget: 1170),
+      baseTarget: 3710),
   StageDef(
       number: 42,
       name: L('얼음 기둥', 'Ice Pillars'),
@@ -565,7 +565,7 @@ final List<StageDef> stageDefs = [
       rivalPerTurn: 2,
       rules: const {StageRule.melt},
       eventEvery: 2,
-      baseTarget: 270),
+      baseTarget: 1000),
   StageDef(
       number: 43,
       name: L('눈꽃 판', 'Snowflake'),
@@ -583,7 +583,7 @@ final List<StageDef> stageDefs = [
       rivalPerTurn: 2,
       strength: _strong,
       rules: const {StageRule.renju},
-      baseTarget: 180),
+      baseTarget: 580),
   StageDef(
       number: 44,
       name: L('고드름', 'Icicles'),
@@ -592,7 +592,7 @@ final List<StageDef> stageDefs = [
       rivalPerTurn: 2,
       rules: const {StageRule.gravity, StageRule.melt},
       eventEvery: 3,
-      baseTarget: 200),
+      baseTarget: 720),
   StageDef(
       number: 45,
       name: L('얼어붙은 보물', 'Frozen Treasure'),
@@ -614,7 +614,7 @@ final List<StageDef> stageDefs = [
       rules: const {StageRule.melt, StageRule.gold},
       eventEvery: 2,
       boss: true,
-      baseTarget: 580),
+      baseTarget: 2140),
   // ── 46~50 용암 성: 습격 ──
   StageDef(
       number: 46,
@@ -622,7 +622,7 @@ final List<StageDef> stageDefs = [
       build: () => _square(7),
       rules: const {StageRule.raid},
       eventEvery: 3,
-      baseTarget: 720),
+      baseTarget: 2520),
   StageDef(
       number: 47,
       name: L('용암 고리', 'Lava Ring'),
@@ -632,7 +632,7 @@ final List<StageDef> stageDefs = [
       strength: _strong,
       rules: const {StageRule.gold, StageRule.raid},
       eventEvery: 5,
-      baseTarget: 160),
+      baseTarget: 440),
   StageDef(
       number: 48,
       name: L('맨손 결투', 'Bare-Handed Duel'),
@@ -641,7 +641,7 @@ final List<StageDef> stageDefs = [
       shopSize: 2,
       rerolls: 0,
       rules: const {StageRule.copycat},
-      baseTarget: 2330),
+      baseTarget: 10400),
   StageDef(
       number: 49,
       name: L('뒤집힌 바다', 'Upside-Down Sea'),
@@ -650,7 +650,7 @@ final List<StageDef> stageDefs = [
       strength: _strong,
       rules: const {StageRule.wrap, StageRule.wrapY, StageRule.tide},
       eventEvery: 3,
-      baseTarget: 420),
+      baseTarget: 1920),
   StageDef(
       number: 50,
       name: L('최종 보스', 'Final Boss'),
@@ -667,7 +667,7 @@ final List<StageDef> stageDefs = [
         StageRule.renju
       },
       boss: true,
-      baseTarget: 380),
+      baseTarget: 1380),
 ];
 
 /// 스테이지별 상점 등급 확률 (T1, T2, T3, T4). 1·2·3은 기존 값, 그 뒤는 선형 보간.
