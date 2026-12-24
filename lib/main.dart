@@ -5,6 +5,7 @@ import 'core/lang.dart';
 import 'services/rank_service.dart';
 import 'services/sfx.dart';
 import 'services/storage.dart';
+import 'ui/screens/collection_screen.dart';
 import 'ui/screens/game_screen.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/screens/intro_screen.dart';
@@ -64,6 +65,7 @@ class MokMokApp extends StatelessWidget {
 
   Widget _screen(GameController c) => switch (c.screen) {
         Screen.home => HomeScreen(c: c),
+        Screen.collection => CollectionScreen(c: c),
         Screen.tutorial => TutorialScreen(c: c),
         Screen.intro => IntroScreen(c: c),
         Screen.game => GameScreen(c: c),

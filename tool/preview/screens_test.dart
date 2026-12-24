@@ -119,6 +119,47 @@ void main() {
               }[n];
             }, ms: 600));
   }
+  void collect(GameController c, {required bool relics}) {
+    c.progress.runsFinished = 5;
+    c.progress.newItems = relics ? {} : {'curse', 'ghost', 'triple'};
+    for (final r in Relic.values) {
+      if (r.index % 3 != 0) c.progress.useRelic(r);
+    }
+    if (!relics) c.progress.newItems = {'curse', 'ghost', 'triple', 'crown'};
+  }
+
+  testWidgets(
+      'home_new', (t) => shot(t, 'home_new', (c) => collect(c, relics: true)));
+  testWidgets(
+      'col_stones',
+      (t) => shot(t, 'col_stones', (c) {
+            collect(c, relics: false);
+            c.openCollection();
+          }));
+  testWidgets(
+      'col_relics',
+      (t) => shot(t, 'col_relics', (c) {
+            collect(c, relics: true);
+            c.progress.newItems = {'encore', 'volume'};
+            c.openCollection();
+          }));
+  testWidgets('relic_card', (t) async {
+    t.view.physicalSize = const Size(780, 1688);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    SharedPreferences.setMockInitialValues({'tutorialDone': true});
+    final c = GameController(await Progress.load());
+    collect(c, relics: true);
+    c.openCollection();
+    await t.pumpWidget(MokMokApp(controller: c));
+    await t.pump(const Duration(milliseconds: 500));
+    await t.tap(find.byKey(const ValueKey('relic-edge')));
+    for (var i = 0; i < 12; i++) {
+      await t.pump(const Duration(milliseconds: 50));
+    }
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('out/relic_card.png'));
+  });
   testWidgets('intro_50', (t) => shot(t, 'intro_50', (c) => c.startStage(49)));
   testWidgets('sheet', (t) async {
     t.view.physicalSize = const Size(1760, 3000);

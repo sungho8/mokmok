@@ -22,7 +22,25 @@ List<String> stoneTags(StoneDef d) => [
 
 /// 상점 돌을 길게 누르면 상점 칸에서 커지며 올라오는 카드.
 Future<void> showStoneCard(BuildContext context, StoneKind kind,
-    {VoidCallback? onPick}) {
+        {VoidCallback? onPick, String? note}) =>
+    showGameCard(
+      context,
+      Builder(
+        builder: (ctx) => StoneCard(
+          kind: kind,
+          note: note,
+          onPick: onPick == null
+              ? null
+              : () {
+                  Navigator.pop(ctx);
+                  onPick();
+                },
+        ),
+      ),
+    );
+
+/// 돌·유물 카드를 어두운 배경 위로 띄운다.
+Future<void> showGameCard(BuildContext context, Widget card) {
   return showGeneralDialog<void>(
     context: context,
     barrierDismissible: true,
@@ -38,15 +56,7 @@ Future<void> showStoneCard(BuildContext context, StoneKind kind,
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                StoneCard(
-                  kind: kind,
-                  onPick: onPick == null
-                      ? null
-                      : () {
-                          Navigator.pop(ctx);
-                          onPick();
-                        },
-                ),
+                card,
                 const SizedBox(height: 14),
                 Text(L('바깥을 탭하면 닫혀요', 'Tap outside to close'),
                     style: ts(13, w: FontWeight.w400, c: Colors.white70)),
@@ -70,8 +80,11 @@ Future<void> showStoneCard(BuildContext context, StoneKind kind,
 }
 
 class StoneCard extends StatefulWidget {
-  const StoneCard({super.key, required this.kind, this.onPick});
+  const StoneCard({super.key, required this.kind, this.onPick, this.note});
   final StoneKind kind;
+
+  /// 아래에 작게 덧붙이는 말 (사용 횟수 등).
+  final String? note;
   final VoidCallback? onPick;
 
   @override
@@ -178,6 +191,10 @@ class _StoneCardState extends State<StoneCard>
                     ),
                 ],
               ),
+              if (widget.note != null) ...[
+                const SizedBox(height: 12),
+                Text(widget.note!, style: ts(13, c: C.nightText)),
+              ],
               if (widget.onPick != null) ...[
                 const SizedBox(height: 16),
                 SizedBox(

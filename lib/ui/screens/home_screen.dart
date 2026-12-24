@@ -486,8 +486,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   Widget _hud() {
     final p = c.progress;
-    Widget chip(Widget icon, String text) => _Press(
-          onTap: _showRecord,
+    Widget chip(Widget icon, String text, {VoidCallback? onTap}) => _Press(
+          onTap: onTap ?? _showRecord,
           child: Container(
             height: 40,
             padding: const EdgeInsets.fromLTRB(9, 0, 12, 0),
@@ -522,7 +522,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   '${p.totalStars(stageDefs.length)} / ${stageDefs.length * 3}'),
               const SizedBox(width: 8),
               chip(const Icon(Icons.circle, size: 18, color: C.primary),
-                  '${p.pool.length} / ${p.totalStoneKinds}'),
+                  '${p.pool.length} / ${p.totalStoneKinds}',
+                  onTap: _openCollection),
             ]),
           ),
         ),
@@ -544,6 +545,27 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                   : L('진동 켜기', 'Vibration on'),
               Fx.I.toggleHaptics,
               on: Fx.I.haptics),
+          const SizedBox(height: 10),
+          Stack(clipBehavior: Clip.none, children: [
+            _round(Icons.collections_bookmark_rounded, L('컬렉션', 'Collection'),
+                _openCollection),
+            // 새로 열린 돌·유물이 있으면 금색 점.
+            if (p.newItems.isNotEmpty)
+              Positioned(
+                top: -3,
+                right: -3,
+                child: IgnorePointer(
+                  child: Container(
+                    width: 14,
+                    height: 14,
+                    decoration: BoxDecoration(
+                        color: C.gold,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 2)),
+                  ),
+                ),
+              ),
+          ]),
           const SizedBox(height: 10),
           _round(Icons.question_mark_rounded, L('게임 방법', 'How to play'),
               _showHowTo),
@@ -765,6 +787,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       _row(Icons.replay_rounded, C.muted, L('통과한 판', 'Runs cleared'),
           '${p.runsCleared} / ${p.runsFinished}'),
     ]);
+  }
+
+  void _openCollection() {
+    Fx.I.play(Snd.tap);
+    c.openCollection();
   }
 
   void _showHowTo() {

@@ -45,6 +45,14 @@ void main() {
   final screens = <String, void Function(GameController)>{
     'home': (_) {},
     'home_mid': (c) => c.mapSeen = c.progress.maxCleared = 12,
+    'collection': (c) {
+      c.progress.runsFinished = 20;
+      for (final r in Relic.values) {
+        c.progress.useRelic(r);
+      }
+      c.openCollection();
+    },
+    'collection_new': (c) => c.openCollection(),
     'tutorial': (c) => c.openTutorial(),
     'intro': (c) => c.startStage(29),
     'daily': (c) => c.startDaily(),

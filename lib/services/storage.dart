@@ -1,5 +1,6 @@
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/relics.dart';
 import '../core/stones.dart';
 
 /// 판 사이에 남는 기록 (급수, 최고 기록, 해금).
@@ -24,6 +25,56 @@ class Progress {
 
   /// 첫 판 안내를 봤는지.
   bool tutorialDone = false;
+
+  // ── 컬렉션 ──
+  /// 돌·유물 이름 → 고른 횟수. 유물은 여기 있으면 '모은' 것이다.
+  Map<String, int> stoneUses = {};
+  Map<String, int> relicUses = {};
+
+  /// 새로 열렸는데 아직 컬렉션에서 안 본 것 (이름).
+  Set<String> newItems = {};
+
+  void useStone(StoneKind k) =>
+      stoneUses[k.name] = (stoneUses[k.name] ?? 0) + 1;
+
+  /// 유물을 골랐다. 처음이면 컬렉션에 새로 모인다. 판을 그만둬도 남게 바로 저장.
+  void useRelic(Relic r) {
+    if (!relicUses.containsKey(r.name)) newItems.add(r.name);
+    relicUses[r.name] = (relicUses[r.name] ?? 0) + 1;
+    _saveCollection();
+  }
+
+  void clearNew() {
+    if (newItems.isEmpty) return;
+    newItems = {};
+    _saveCollection();
+  }
+
+  /// 이 돌이 열리기까지 더 끝내야 하는 판 수 (열렸으면 0).
+  int gamesUntil(StoneKind k) {
+    final i = unlockOrder.indexOf(k);
+    if (i < unlockedCount) return 0;
+    return i ~/ unlocksPerGame + 1 - runsFinished;
+  }
+
+  Future<void> _saveCollection() async {
+    await _prefs?.setStringList('stoneUses', _pack(stoneUses));
+    await _prefs?.setStringList('relicUses', _pack(relicUses));
+    await _prefs?.setStringList('newItems', newItems.toList());
+  }
+
+  static List<String> _pack(Map<String, int> m) =>
+      [for (final e in m.entries) '${e.key}:${e.value}'];
+
+  /// 지금은 없는 이름은 버린다.
+  static Map<String, int> _unpack(List<String>? raw, Iterable<Enum> known) {
+    final names = {for (final k in known) k.name};
+    return {
+      for (final e in raw ?? const <String>[])
+        if (e.split(':') case [final k, final v])
+          if (names.contains(k)) k: int.tryParse(v) ?? 1,
+    };
+  }
 
   // ── 오늘의 판 ──
   /// 마지막으로 끝낸 회차 (0 = 아직).
@@ -104,6 +155,9 @@ class Progress {
     p.stars = _decode(prefs?.getStringList('stageStars'));
     p.bestScores = _decode(prefs?.getStringList('stageBest'));
     p.tutorialDone = prefs?.getBool('tutorialDone') ?? false;
+    p.stoneUses = _unpack(prefs?.getStringList('stoneUses'), StoneKind.values);
+    p.relicUses = _unpack(prefs?.getStringList('relicUses'), Relic.values);
+    p.newItems = {...?prefs?.getStringList('newItems')};
     p.dailyDay = prefs?.getInt('dailyDay') ?? 0;
     p.dailyScore = prefs?.getInt('dailyScore') ?? 0;
     p.dailyStars = prefs?.getInt('dailyStars') ?? 0;
@@ -126,6 +180,9 @@ class Progress {
     ..runsFinished = runsFinished
     ..runsCleared = runsCleared
     ..tutorialDone = tutorialDone
+    ..stoneUses = Map.of(stoneUses)
+    ..relicUses = Map.of(relicUses)
+    ..newItems = Set.of(newItems)
     ..stars = Map.of(stars)
     ..bestScores = Map.of(bestScores);
 
@@ -154,6 +211,7 @@ class Progress {
     await p.setStringList('stageStars', _encode(stars));
     await p.setStringList('stageBest', _encode(bestScores));
     await p.setBool('tutorialDone', tutorialDone);
+    await _saveCollection();
     await p.setInt('dailyScore', dailyScore);
     await p.setInt('dailyStars', dailyStars);
     await p.setInt('dailyBestLine', dailyBestLine);

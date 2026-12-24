@@ -88,6 +88,68 @@ class RelicIcon extends StatelessWidget {
   }
 }
 
+/// 컬렉션에서 유물을 누르면 뜨는 카드 (돌 카드와 같은 모양).
+class RelicCard extends StatelessWidget {
+  const RelicCard({super.key, required this.relic, this.note});
+  final Relic relic;
+  final String? note;
+
+  @override
+  Widget build(BuildContext context) {
+    final d = relicDefs[relic]!;
+    final color = gradeColor(d.grade);
+    Widget chip(String t, Color bg) => Container(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+          decoration: BoxDecoration(
+              color: bg, borderRadius: BorderRadius.circular(999)),
+          child: Text(t, style: ts(12, c: Colors.white)),
+        );
+    return Container(
+      constraints: const BoxConstraints(maxWidth: 340),
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(18, 26, 18, 20),
+      decoration: BoxDecoration(
+        color: C.night,
+        borderRadius: BorderRadius.circular(26),
+        border: Border.all(color: color, width: 5),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x59000000), blurRadius: 40, offset: Offset(0, 20))
+        ],
+      ),
+      child: Column(mainAxisSize: MainAxisSize.min, children: [
+        DecoratedBox(
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(24),
+            boxShadow: [
+              BoxShadow(color: color.withValues(alpha: 0.55), blurRadius: 28)
+            ],
+          ),
+          child: RelicIcon(relic, size: 84),
+        ),
+        const SizedBox(height: 18),
+        Text(d.name,
+            textAlign: TextAlign.center,
+            style: ts(26, w: FontWeight.w800, c: Colors.white)),
+        const SizedBox(height: 6),
+        Text(d.effect,
+            textAlign: TextAlign.center,
+            style:
+                ts(16, w: FontWeight.w400, c: const Color(0xFFE5E7EB), h: 1.5)),
+        const SizedBox(height: 12),
+        Wrap(spacing: 6, runSpacing: 6, children: [
+          chip(d.grade.label, color.withValues(alpha: 0.4)),
+          chip(d.tag, Colors.white.withValues(alpha: 0.1)),
+        ]),
+        if (note != null) ...[
+          const SizedBox(height: 12),
+          Text(note!, style: ts(13, c: C.nightText)),
+        ],
+      ]),
+    );
+  }
+}
+
 /// 판 위에 뜨는 유물 고르기 시트.
 class RelicPicker extends StatefulWidget {
   const RelicPicker({
@@ -96,12 +158,16 @@ class RelicPicker extends StatefulWidget {
     required this.grade,
     required this.turn,
     required this.onPick,
+    this.isNew,
   });
 
   final List<Relic> choices;
   final RelicGrade grade;
   final int turn;
   final ValueChanged<Relic> onPick;
+
+  /// 아직 컬렉션에 없는 유물인지.
+  final bool Function(Relic)? isNew;
 
   @override
   State<RelicPicker> createState() => _RelicPickerState();
@@ -211,6 +277,11 @@ class _RelicPickerState extends State<RelicPicker> {
                         child: Text(d.name, style: ts(16, w: FontWeight.w800))),
                     const SizedBox(width: 6),
                     Pill(d.tag, bg: Colors.white, fg: C.muted, size: 11),
+                    if (widget.isNew?.call(r) ?? false) ...[
+                      const SizedBox(width: 4),
+                      Pill(L('새 유물', 'New'),
+                          bg: C.line, fg: const Color(0xFF92400E), size: 11),
+                    ],
                   ]),
                   const SizedBox(height: 3),
                   Text(d.effect,

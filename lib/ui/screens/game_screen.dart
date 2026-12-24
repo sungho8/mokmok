@@ -108,6 +108,7 @@ class _GameScreenState extends State<GameScreen> {
               grade: c.relicOfferGrade!,
               turn: s.turn - 1,
               onPick: c.pickRelic,
+              isNew: (r) => !c.progress.relicUses.containsKey(r.name),
             ),
           ),
       ]);

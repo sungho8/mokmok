@@ -13,7 +13,7 @@ import 'core/stones.dart';
 import 'services/sfx.dart';
 import 'services/storage.dart';
 
-enum Screen { home, tutorial, intro, game, settlement }
+enum Screen { home, collection, tutorial, intro, game, settlement }
 
 /// 어떤 판인지. practice = 이미 끝낸 오늘의 판을 연습으로 다시 두는 것 (기록 안 함).
 enum PlayMode { stage, daily, practice }
@@ -355,6 +355,11 @@ class GameController extends ChangeNotifier {
       ? Future<void>.value()
       : Future<void>.delayed(Duration(milliseconds: (ms * pace).round()));
 
+  void openCollection() {
+    screen = Screen.collection;
+    notifyListeners();
+  }
+
   void goHome() {
     relicOffer = null;
     screen = Screen.home;
@@ -396,8 +401,11 @@ class GameController extends ChangeNotifier {
     final s = stage;
     if (s == null || _locked || screen != Screen.game) return;
     final before = live;
+    // 상점에서 고른 돌을 처음 놓는 순간만 센다 (쌍돌의 두 번째는 빼고).
+    final picked = s.inMultiPlacement ? null : s.selectedKind;
     final out = run!.place(s, i);
     if (out == null) return;
+    if (picked != null && !_replaying) progress.useStone(picked);
     _log('p$i');
     _placeFx(before, bomb: out.hasEffect);
     s.lastRival = [];
@@ -456,6 +464,7 @@ class GameController extends ChangeNotifier {
     final s = stage!;
     _log('u${relicOffer!.indexOf(r)}');
     final removed = run!.takeRelic(s, r);
+    if (!_replaying) progress.useRelic(r);
     _play(removed.isNotEmpty ? Snd.bomb : Snd.pick);
     _buzz(Buzz.medium);
     if (removed.isNotEmpty) {
@@ -558,6 +567,7 @@ class GameController extends ChangeNotifier {
     if (r.stageIndex + 1 > p.bestStage) p.bestStage = r.stageIndex + 1;
     if (result!.total > p.bestScore) p.bestScore = result!.total;
     newlyUnlocked = unlockOrder.sublist(before, p.unlockedCount);
+    p.newItems.addAll(newlyUnlocked.map((k) => k.name));
     if (save) p.save();
   }
 

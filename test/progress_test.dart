@@ -1,4 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mokmok/core/relics.dart';
+import 'package:mokmok/core/stones.dart';
 import 'package:mokmok/core/run.dart';
 import 'package:mokmok/game_controller.dart';
 import 'package:mokmok/services/storage.dart';
@@ -44,5 +46,42 @@ void main() {
     expect(c.lastStars, greaterThan(0));
     expect(c.progress.stars, isEmpty);
     expect(c.progress.bestScores, isEmpty);
+  });
+
+  test('컬렉션: 쓴 횟수·새 표시가 저장되고, 모르는 이름은 버린다', () async {
+    SharedPreferences.setMockInitialValues({
+      'relicUses': ['encore:2', 'gone:3'],
+    });
+    var p = await Progress.load();
+    expect(p.relicUses, {'encore': 2});
+    p.useRelic(Relic.encore);
+    expect(p.newItems, isEmpty); // 이미 모은 유물
+    p.useRelic(Relic.truce);
+    p.useStone(StoneKind.crown);
+    expect(p.newItems, {'truce'});
+    await p.save();
+    p = await Progress.load();
+    expect(p.relicUses, {'encore': 3, 'truce': 1});
+    expect(p.stoneUses, {'crown': 1});
+    expect(p.newItems, {'truce'});
+    p.clearNew();
+    await p.save();
+    expect((await Progress.load()).newItems, isEmpty);
+  });
+
+  test('돌이 열리기까지 남은 판 수는 실제 해금과 맞는다', () async {
+    SharedPreferences.setMockInitialValues({});
+    final p = await Progress.load();
+    for (final k in StoneKind.values) {
+      p.runsFinished = 0;
+      final n = p.gamesUntil(k);
+      p.runsFinished = n;
+      expect(p.pool, contains(k));
+      expect(p.gamesUntil(k), 0);
+      if (n > 0) {
+        p.runsFinished = n - 1;
+        expect(p.pool, isNot(contains(k)));
+      }
+    }
   });
 }

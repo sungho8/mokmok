@@ -66,11 +66,16 @@ void main() {
 
     final b = await fresh();
     expect(b.dailyStarted, isTrue);
+    final saved = Map.of(b.progress.stoneUses);
     b.openDaily(); // 시작 화면 없이 바로 판으로
     expect(b.screen, Screen.game);
     await Future<void>.delayed(const Duration(milliseconds: 200));
     expect(snap(b), before);
     expect(b.relicOffer, a.relicOffer);
+    // 되살리는 동안에는 사용 횟수를 다시 세지 않는다.
+    expect(b.progress.stoneUses, saved);
+    expect(
+        a.progress.stoneUses.values.fold(0, (x, y) => x + y), greaterThan(5));
   }, timeout: const Timeout(Duration(minutes: 1)));
 
   test('끝내면 기록되고, 같은 날은 연습, 다음 날은 연속 2일', () async {

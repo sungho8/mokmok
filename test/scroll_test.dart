@@ -122,6 +122,54 @@ void main() {
       await reach(t, find.textContaining('시작'));
     });
 
+    testWidgets('컬렉션 $tag', (t) async {
+      late GameController g;
+      await pumpApp(t, size, (c) {
+        g = c;
+        c.progress.runsFinished = 5;
+        c.progress.useRelic(Relic.encore);
+      });
+      expect(find.text('37 / 65'), findsOneWidget);
+      await t.tap(find.bySemanticsLabel('컬렉션'));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(g.screen, Screen.collection);
+      // 새로 모은 게 유물뿐이라 유물 탭이 먼저 열린다.
+      expect(find.text('1 / 50'), findsOneWidget);
+      expect(g.progress.newItems, isEmpty);
+      final cell = find.byKey(const ValueKey('relic-encore'));
+      await t.scrollUntilVisible(cell, 200,
+          scrollable: find.byType(Scrollable).first);
+      await t.ensureVisible(cell);
+      await t.pump();
+      await t.tap(cell);
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.text('1번 사용'), findsOneWidget);
+      await t.tapAt(const Offset(5, 5));
+      await t.pump(const Duration(milliseconds: 500));
+
+      await t.tap(find.text('돌'));
+      await t.pump(const Duration(milliseconds: 300));
+      expect(find.text('37 / 65'), findsOneWidget);
+      await t.tap(find.byKey(const ValueKey('stone-basic')));
+      await t.pump(const Duration(milliseconds: 500));
+      expect(find.text('아직 안 써 봤어요'), findsOneWidget);
+      await t.tapAt(const Offset(5, 5));
+      await t.pump(const Duration(milliseconds: 500));
+      final locked = find.byKey(const ValueKey('stone-dragon'));
+      await t.scrollUntilVisible(locked, 200,
+          scrollable: find.byType(Scrollable).first);
+      await t.ensureVisible(locked);
+      await t.pump();
+      await t.tap(locked);
+      await t.pump(const Duration(milliseconds: 500));
+      // 48번째 해금(4개씩) = 12판, 이미 5판.
+      expect(find.text('7판을 더 끝내면 열려요'), findsOneWidget);
+      await t.tap(find.byIcon(Icons.arrow_back_rounded));
+      await t.pump(const Duration(milliseconds: 400));
+      expect(g.screen, Screen.home);
+      await t.pump(const Duration(seconds: 3));
+    });
+
     testWidgets('새 지역 판: 소개부터 첫 수까지 $tag', (t) async {
       GameController.pace = 0;
       addTearDown(() => GameController.pace = 1);
