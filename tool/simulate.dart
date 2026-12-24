@@ -64,9 +64,11 @@ Relic _pickRelic(
 }
 
 /// 스테이지별로 바라는 봇 통과율. 1스테이지 90% → 30스테이지 45%로 서서히 내려가고
+/// 31스테이지부터는 새 규칙을 익히게 50%로 조금 풀었다가 50스테이지 38%까지.
 /// 보스(5의 배수)는 8%p 더 낮다.
 double keepRate(int n) {
-  final base = 0.90 - (n - 1) * (0.45 / 29);
+  final base =
+      n <= 30 ? 0.90 - (n - 1) * (0.45 / 29) : 0.50 - (n - 31) * (0.12 / 19);
   return n % 5 == 0 ? base - 0.08 : base;
 }
 
@@ -111,6 +113,7 @@ void main(List<String> args) {
           done = run.place(s, _bestCell(run, s, rng))!.turnDone;
         }
         for (var k = 0; k < s.def.rivalPerTurn; k++) {
+          if (run.restRival(s)) continue;
           if (run.rivalMove(s, ai, extra: k > 0) == null) break;
         }
         run.endTurn(s);

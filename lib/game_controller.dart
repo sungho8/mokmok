@@ -163,6 +163,9 @@ class GameController extends ChangeNotifier {
       Scorer.score(b, run!.relics, target: s.target, rerollsLeft: s.rerollsLeft)
           .total;
 
+  /// 이번 라이벌 차례를 휴전으로 통째로 쉬는지.
+  bool rivalResting = false;
+
   Object? _hintKey;
   Map<int, CellHint> _hints = const {};
 
@@ -183,7 +186,7 @@ class GameController extends ChangeNotifier {
         s.locked,
         s.selected,
         run!.relics.length,
-        Object.hashAll(b.cells),
+        Object.hash(Object.hashAll(b.cells), b.gold.length, s.rerollsLeft),
         Object.hashAll(b.kinds.values));
     if (key == _hintKey) return _hints;
     final out = <int, CellHint>{};
@@ -408,10 +411,12 @@ class GameController extends ChangeNotifier {
 
     busy = true;
     rivalTurnId++;
+    rivalResting = s.truce >= s.def.rivalPerTurn;
     notifyListeners();
     // '라이벌 차례' 띠가 지나간 뒤 하나씩 떨어진다 (어디에 뒀는지 보이게).
     for (var k = 0; k < s.def.rivalPerTurn; k++) {
       await _pause(k == 0 ? kRivalFirstMs : kRivalNextMs);
+      if (run!.restRival(s)) continue;
       final rb = live;
       final rng = run!.rivalRng(s, k);
       final m =
@@ -545,7 +550,7 @@ class GameController extends ChangeNotifier {
         p.maxCleared = r.stageIndex + 1;
         stageUnlocked = !r.isLastStage;
       }
-      if (r.isLastStage && p.rank > 1) {
+      if (r.ranksUp && p.rank > 1) {
         p.rank--;
         rankedUp = true;
       }

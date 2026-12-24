@@ -1,5 +1,10 @@
 {
-  "firestore": { "rules": "firestore.rules" },
+  "firestore": {
+    "database": "(default)",
+    "location": "asia-northeast3",
+    "rules": "firestore.rules"
+  },
+  "auth": { "providers": { "anonymous": true } },
   "hosting": {
     "site": "mokmok-proto",
     "public": "build/web",

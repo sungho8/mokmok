@@ -4,7 +4,18 @@ import 'dart:math';
 import 'package:flutter/material.dart';
 
 /// 스테이지 지도의 지역 (5스테이지씩, 마지막이 보스). 아래에서 위로 올라간다.
-enum ZoneKind { meadow, forest, lake, autumn, sunset, night }
+enum ZoneKind {
+  meadow,
+  forest,
+  lake,
+  autumn,
+  sunset,
+  night,
+  cloud,
+  coral,
+  ice,
+  lava
+}
 
 class ZoneStyle {
   const ZoneStyle(this.kind, this.name, this.ground, this.hill, this.a, this.b);
@@ -31,6 +42,14 @@ final zoneStyles = [
       Color(0xFFF6A897), Color(0xFF4E9E84), Color(0xFFC9667A)),
   ZoneStyle(ZoneKind.night, L('별밤 봉우리', 'Starry Peak'), Color(0xFF2A3B70),
       Color(0xFF223160), Color(0xFF8B9BE0), Color(0xFFFDE68A)),
+  ZoneStyle(ZoneKind.cloud, L('구름 섬', 'Cloud Isle'), Color(0xFFD6E4FF),
+      Color(0xFFC2D5FB), Color(0xFFFFFFFF), Color(0xFFFFC94D)),
+  ZoneStyle(ZoneKind.coral, L('산호 바다', 'Coral Sea'), Color(0xFF7FD6E0),
+      Color(0xFF69C8D5), Color(0xFFFF8FA3), Color(0xFFFFB86B)),
+  ZoneStyle(ZoneKind.ice, L('얼음 동굴', 'Ice Cave'), Color(0xFFCFEAF7),
+      Color(0xFFB7DDF1), Color(0xFF7CC4E8), Color(0xFFFFFFFF)),
+  ZoneStyle(ZoneKind.lava, L('용암 성', 'Lava Keep'), Color(0xFF4B2433),
+      Color(0xFF3C1B29), Color(0xFFFF7A3D), Color(0xFFFFC94D)),
 ];
 
 /// 지도 위 좌표 (폭에 따라 정해짐). y는 위가 0.
@@ -232,6 +251,30 @@ class ZonePainter extends CustomPainter {
                     ? _pine(c, const Color(0xFF3F5596), const Color(0xFF354884))
                     : _rock(
                         c, const Color(0xFF4A5C9C), const Color(0xFF3B4C88));
+      case ZoneKind.cloud:
+        k < 6
+            ? _puff(c, s.a)
+            : k < 8
+                ? _star(c, s.b)
+                : _rainbow(c);
+      case ZoneKind.coral:
+        k < 5
+            ? _coral(c, k.isEven ? s.a : s.b)
+            : k < 8
+                ? _bubbles(c)
+                : _ripple(c);
+      case ZoneKind.ice:
+        k < 4
+            ? _crystal(c, s.a)
+            : k < 7
+                ? _pine(c, const Color(0xFFF1FAFF), const Color(0xFFB5D9EC))
+                : _rock(c, Colors.white, const Color(0xFFA9D2E8));
+      case ZoneKind.lava:
+        k < 4
+            ? _volcano(c, s.a, s.b)
+            : k < 7
+                ? _pool(c, s.a, s.b)
+                : _rock(c, const Color(0xFF7A3F4E), const Color(0xFF5E2E3D));
     }
     c.restore();
   }
@@ -412,6 +455,85 @@ class ZonePainter extends CustomPainter {
             ..close(),
           _f(Colors.white.withValues(alpha: 0.28)));
     }
+  }
+
+  void _puff(Canvas c, Color a) {
+    c.drawOval(
+        const Rect.fromLTWH(-24, 4, 48, 14), _f(const Color(0xFFB3C8F2)));
+    c.drawCircle(const Offset(-11, 2), 11, _f(a));
+    c.drawCircle(const Offset(11, 3), 10, _f(a));
+    c.drawCircle(const Offset(0, -5), 14, _f(a));
+    c.drawRRect(
+        RRect.fromRectAndRadius(
+            const Rect.fromLTWH(-22, 1, 44, 13), const Radius.circular(7)),
+        _f(a));
+  }
+
+  void _rainbow(Canvas c) {
+    const colors = [Color(0xFFFF9AA2), Color(0xFFFFD97D), Color(0xFF8FD3F4)];
+    for (var k = 0; k < 3; k++) {
+      c.drawArc(
+          Rect.fromCircle(center: const Offset(0, 10), radius: 22 - k * 6.0),
+          pi,
+          pi,
+          false,
+          Paint()
+            ..color = colors[k]
+            ..style = PaintingStyle.stroke
+            ..strokeWidth = 6);
+    }
+  }
+
+  void _coral(Canvas c, Color a) {
+    final p = Paint()
+      ..color = a
+      ..strokeWidth = 6
+      ..strokeCap = StrokeCap.round;
+    c.drawLine(const Offset(0, 14), const Offset(0, -14), p);
+    for (final (x, y) in const [(-11.0, 2.0), (11.0, -3.0), (-8.0, -9.0)]) {
+      c.drawLine(Offset(0, y + 7), Offset(x, y), p);
+      c.drawLine(Offset(x, y), Offset(x, y - 7), p);
+    }
+  }
+
+  void _bubbles(Canvas c) {
+    for (final (o, r) in const [
+      (Offset(-7, 6), 7.0),
+      (Offset(6, -2), 5.0),
+      (Offset(-2, -13), 3.5)
+    ]) {
+      c.drawCircle(o, r, _f(Colors.white.withValues(alpha: 0.45)));
+      c.drawCircle(o - Offset(r * 0.3, r * 0.3), r * 0.28, _f(Colors.white));
+    }
+  }
+
+  void _volcano(Canvas c, Color a, Color b) {
+    c.drawPath(
+        Path()
+          ..moveTo(-26, 16)
+          ..lineTo(-9, -14)
+          ..lineTo(9, -14)
+          ..lineTo(26, 16)
+          ..close(),
+        _f(const Color(0xFF7A3F4E)));
+    c.drawPath(
+        Path()
+          ..moveTo(-9, -14)
+          ..lineTo(9, -14)
+          ..lineTo(12, -8)
+          ..lineTo(6, -2)
+          ..lineTo(1, -8)
+          ..lineTo(-5, 2)
+          ..lineTo(-12, -8)
+          ..close(),
+        _f(a));
+    c.drawCircle(const Offset(-3, -21), 3, _f(b));
+    c.drawCircle(const Offset(5, -26), 2.2, _f(a));
+  }
+
+  void _pool(Canvas c, Color a, Color b) {
+    c.drawOval(const Rect.fromLTWH(-24, -8, 48, 20), _f(a));
+    c.drawOval(const Rect.fromLTWH(-15, -5, 28, 11), _f(b));
   }
 
   void _star(Canvas c, Color a) {

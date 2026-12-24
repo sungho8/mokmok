@@ -44,6 +44,11 @@ const _glyphs = <StoneGlyph, IconData>{
   StoneGlyph.skull: Icons.dangerous_rounded,
   StoneGlyph.dice: Icons.casino_rounded,
   StoneGlyph.timer: Icons.timer_rounded,
+  StoneGlyph.gift: Icons.card_giftcard_rounded,
+  StoneGlyph.push: Icons.open_with_rounded,
+  StoneGlyph.gear: Icons.settings_rounded,
+  StoneGlyph.polish: Icons.diamond_rounded,
+  StoneGlyph.meteor: Icons.local_fire_department_rounded,
 };
 
 const _ink = Color(0xFFFFFFFF);
@@ -73,6 +78,15 @@ const _badges = <StoneBadge, (IconData, Color)>{
   StoneBadge.last: (Icons.flag_rounded, _ink),
   StoneBadge.chance: (Icons.question_mark_rounded, Color(0xFFC4B5FD)),
   StoneBadge.crack: (Icons.broken_image_rounded, Color(0xFFCBD5E1)),
+  StoneBadge.sprout: (Icons.eco_rounded, Color(0xFF86EFAC)),
+  StoneBadge.special: (Icons.favorite_rounded, Color(0xFFC4B5FD)),
+  StoneBadge.mirror: (Icons.flip_rounded, _ink),
+  StoneBadge.chain: (Icons.link_rounded, _ink),
+  StoneBadge.relic: (Icons.diamond_rounded, Color(0xFFC4B5FD)),
+  StoneBadge.fire: (Icons.local_fire_department_rounded, C.rival),
+  StoneBadge.long: (Icons.straighten_rounded, _ink),
+  StoneBadge.empty: (Icons.sync_disabled_rounded, _red),
+  StoneBadge.dragon: (Icons.whatshot_rounded, C.gold),
 };
 
 class _StonePainter extends CustomPainter {

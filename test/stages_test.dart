@@ -14,8 +14,8 @@ StageState _stage(RunState run, int number) {
 }
 
 void main() {
-  test('30스테이지, 번호 순서·보스 5의 배수', () {
-    expect(stageDefs.length, 30);
+  test('50스테이지, 번호 순서·보스 5의 배수', () {
+    expect(stageDefs.length, 50);
     for (var i = 0; i < stageDefs.length; i++) {
       final d = stageDefs[i];
       expect(d.number, i + 1);

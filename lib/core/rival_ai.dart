@@ -74,6 +74,7 @@ class RivalAI {
     for (final i in empties) {
       final v = evaluate(b, i, Cell.rival, Cell.mine, att: att, def: def) +
           _lure(b, i) +
+          (b.gold.contains(i) ? 60 : 0) +
           rng.nextDouble() * noise;
       if (v > bestScore) {
         bestScore = v;

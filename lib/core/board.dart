@@ -19,6 +19,18 @@ class Board {
   /// 좌우 연결 판: 오른쪽 끝과 왼쪽 끝이 이어진다.
   bool wrapX = false;
 
+  /// 위아래 연결 판: 맨 위와 맨 아래가 이어진다.
+  bool wrapY = false;
+
+  /// 황금 칸: 이 칸을 지나는 줄은 (내 줄도 라이벌 줄도) 점수 2배.
+  Set<int> gold = {};
+
+  /// 잠긴 칸을 얼음으로 그린다 (녹는 얼음 판).
+  bool icy = false;
+
+  /// 지금까지 빼앗거나 없앤 라이벌 돌 수 (현상금).
+  int captured = 0;
+
   /// 라이벌 줄 감점 배율 (라이벌이 한 턴에 여러 개 두는 스테이지).
   double rivalScale = 1;
 
@@ -91,16 +103,17 @@ class Board {
 
   /// 좌우 연결 판이면 x를 판 안으로 감는다.
   int wrap(int x) => wrapX ? x % width : x;
+  int _wrapV(int y) => wrapY ? y % height : y;
 
   /// 좌우 연결을 반영한 칸 번호 (판 밖이면 -1).
   int indexAt(int x, int y) {
-    final wx = wrap(x);
-    return inside(wx, y) ? index(wx, y) : -1;
+    final wx = wrap(x), wy = _wrapV(y);
+    return inside(wx, wy) ? index(wx, wy) : -1;
   }
 
   Cell at(int x, int y) {
-    final wx = wrap(x);
-    return inside(wx, y) ? cells[index(wx, y)] : Cell.hole;
+    final wx = wrap(x), wy = _wrapV(y);
+    return inside(wx, wy) ? cells[index(wx, wy)] : Cell.hole;
   }
 
   /// 같은 방향으로 이어 셀 때 넘지 않을 최대 길이 (좌우 연결 판에서 무한 반복 방지).
@@ -156,6 +169,42 @@ class Board {
         isWall(x, y + 1);
   }
 
+  /// 구석 칸: 가로로도 세로로도 벽과 맞닿은 칸.
+  bool isCornerCell(int i) {
+    final x = xOf(i), y = yOf(i);
+    return (isWall(x - 1, y) || isWall(x + 1, y)) &&
+        (isWall(x, y - 1) || isWall(x, y + 1));
+  }
+
+  /// 판 가운데를 기준으로 정반대 칸.
+  int opposite(int i) => cells.length - 1 - i;
+
+  /// 주변 8칸의 내 특수 돌 수.
+  int specialNeighbors(int i) => neighbors8(xOf(i), yOf(i))
+      .where((p) =>
+          at(p.$1, p.$2) == Cell.mine &&
+          (kinds[indexAt(p.$1, p.$2)] ?? StoneKind.basic) != StoneKind.basic)
+      .length;
+
+  /// 내가 마지막으로 돌을 둔 턴.
+  int get lastTurn => placedAt.values.fold(0, max);
+
+  /// 이 칸 옆에 [turn]번째 턴에 둔 내 돌이 있는지 (사슬돌).
+  bool touchesTurn(int i, int turn) => neighbors8(xOf(i), yOf(i)).any((p) =>
+      at(p.$1, p.$2) == Cell.mine && placedAt[indexAt(p.$1, p.$2)] == turn);
+
+  /// 라이벌 돌을 없앤다.
+  void removeRival(int i) {
+    clear(i);
+    captured++;
+  }
+
+  /// 내 돌을 라이벌에게 빼앗긴다.
+  void loseToRival(int i) {
+    clear(i);
+    cells[i] = Cell.rival;
+  }
+
   /// 칸을 비운다 (돌 정보도 지움).
   void clear(int i) {
     cells[i] = Cell.empty;
@@ -166,6 +215,7 @@ class Board {
 
   /// 칸을 내 돌로 (라이벌 돌을 빼앗을 때 등).
   void takeAsMine(int i, StoneKind kind, int turn) {
+    if (cells[i] == Cell.rival) captured++;
     cells[i] = Cell.mine;
     kinds[i] = kind;
     placedAt[i] = turn;
@@ -237,9 +287,45 @@ class Board {
     }
   }
 
+  // ── 물살 ──
+
+  /// 모든 돌이 오른쪽으로 한 칸 밀린다. 벽(구멍·잠긴 칸·판 끝)에 닿은 돌은
+  /// 그 구간의 왼쪽 끝으로 돌아온다. 옮겨 간 자리(원래 칸 → 새 칸)를 돌려준다.
+  Map<int, int> tide() {
+    final to = <int, int>{};
+    for (var y = 0; y < height; y++) {
+      var x = 0;
+      while (x < width) {
+        if (_block(x, y)) {
+          x++;
+          continue;
+        }
+        final from = x;
+        while (x < width && !_block(x, y)) {
+          x++;
+        }
+        for (var k = from; k < x; k++) {
+          to[index(k, y)] = index(k + 1 < x ? k + 1 : from, y);
+        }
+      }
+    }
+    final old = List.of(cells);
+    to.forEach((a, b) => cells[b] = old[a]);
+    for (final m in <Map<int, Object>>[kinds, placedAt, tags]) {
+      final o = Map.of(m);
+      m.clear();
+      o.forEach((i, v) => m[to[i] ?? i] = v);
+    }
+    return to;
+  }
+
   Board copy() => Board._(width, height, List<Cell>.of(cells),
       Map<int, StoneKind>.of(kinds), Map.of(placedAt), Map.of(tags))
     ..wrapX = wrapX
+    ..wrapY = wrapY
+    ..gold = gold
+    ..icy = icy
+    ..captured = captured
     ..rivalScale = rivalScale
     ..pointScale = pointScale;
 }

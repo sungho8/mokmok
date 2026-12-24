@@ -1,6 +1,6 @@
 import 'lang.dart';
 
-/// 돌 50종 (기본돌 + 특수돌 49종). 기획서 7장 기준.
+/// 돌 65종 (기본돌 + 특수돌 64종). 기획서 7장 기준.
 /// 효과 계산은 scoring.dart (줄·보너스), 놓을 때 효과는 run.dart.
 enum StoneKind {
   // 7-1 배치·즉시 효과
@@ -60,6 +60,23 @@ enum StoneKind {
   greed,
   timeBomb,
   glass,
+
+  // 2026-12-24 추가 (뒤에만 덧붙인다: 순서가 오늘의 판에 쓰인다)
+  seed,
+  buddy,
+  gift,
+  fence,
+  push,
+  mirrorStone,
+  chain,
+  relicStone,
+  revenge,
+  longRow,
+  gear,
+  polish,
+  lastStand,
+  dragon,
+  meteor,
 }
 
 /// 모양 = 발동하는 줄. multi/multi3 = 여러 번 두기(겹친 원).
@@ -94,6 +111,15 @@ enum StoneBadge {
   last,
   chance,
   crack,
+  sprout,
+  special,
+  mirror,
+  chain,
+  relic,
+  fire,
+  long,
+  empty,
+  dragon,
 }
 
 /// 가운데 행동 아이콘 (숫자 대신). 그림은 UI가 정한다.
@@ -110,6 +136,11 @@ enum StoneGlyph {
   skull,
   dice,
   timer,
+  gift,
+  push,
+  gear,
+  polish,
+  meteor,
 }
 
 class StoneDef {
@@ -518,6 +549,113 @@ final _defs = <StoneDef>[
           '×5 to its rows. Breaks if it touches a rival'),
       label: '×5',
       badge: StoneBadge.crack),
+  // ── 2026-12-24 추가 ──
+  StoneDef(
+      kind: StoneKind.seed,
+      name: L('씨앗돌', 'Seed'),
+      tier: 1,
+      effect: L('둔 뒤로 3턴마다 +1씩 자라요', 'Grows +1 every 3 turns after placing'),
+      label: '+n',
+      badge: StoneBadge.sprout),
+  StoneDef(
+      kind: StoneKind.buddy,
+      name: L('단짝돌', 'Buddy'),
+      tier: 1,
+      effect: L('주변 내 특수 돌 1개당 +2', '+2 per adjacent special stone of yours'),
+      label: '+2',
+      badge: StoneBadge.special),
+  StoneDef(
+      kind: StoneKind.gift,
+      name: L('선물돌', 'Gift'),
+      tier: 1,
+      effect: L('놓으면 리롤 1회 추가', '+1 reroll when placed'),
+      glyph: StoneGlyph.gift),
+  StoneDef(
+      kind: StoneKind.fence,
+      name: L('울타리돌', 'Picket'),
+      tier: 1,
+      effect:
+          L('줄 끝이 벽에 닿으면 한쪽마다 +3', '+3 per end of the row that touches a wall'),
+      label: '+3',
+      badge: StoneBadge.wall),
+  StoneDef(
+      kind: StoneKind.push,
+      name: L('밀치기돌', 'Shove'),
+      tier: 2,
+      effect: L('놓을 때 주변 라이벌 돌을 바깥으로 한 칸씩 밀어냄',
+          'Pushes adjacent rival stones one cell away'),
+      glyph: StoneGlyph.push),
+  StoneDef(
+      kind: StoneKind.mirrorStone,
+      name: L('대칭돌', 'Symmetry'),
+      tier: 2,
+      effect: L('판 정반대 칸도 내 돌이면 ×3', '×3 if the opposite cell is also yours'),
+      label: '×3',
+      badge: StoneBadge.mirror),
+  StoneDef(
+      kind: StoneKind.chain,
+      name: L('사슬돌', 'Chain'),
+      tier: 2,
+      effect:
+          L('바로 앞 턴에 둔 돌 옆에 두면 ×3', '×3 if placed next to your previous stone'),
+      label: '×3',
+      badge: StoneBadge.chain),
+  StoneDef(
+      kind: StoneKind.relicStone,
+      name: L('유물돌', 'Keeper'),
+      tier: 2,
+      effect: L('가진 유물 1개당 +2', '+2 per relic you own'),
+      label: '+2',
+      badge: StoneBadge.relic),
+  StoneDef(
+      kind: StoneKind.revenge,
+      name: L('복수돌', 'Revenge'),
+      tier: 2,
+      effect: L('라이벌 줄이 4개 이상이면 ×3', '×3 if the rival has 4+ rows'),
+      label: '×3',
+      badge: StoneBadge.fire),
+  StoneDef(
+      kind: StoneKind.longRow,
+      name: L('장목돌', 'Long Row'),
+      tier: 3,
+      effect: L('포함된 6목 이상 ×5', '×5 to its rows of 6 or more'),
+      label: '×5',
+      badge: StoneBadge.long),
+  StoneDef(
+      kind: StoneKind.gear,
+      name: L('톱니돌', 'Gear'),
+      tier: 3,
+      effect: L('포함 줄의 + 점수를 모두 2배로', 'Doubles every + bonus in its rows'),
+      glyph: StoneGlyph.gear),
+  StoneDef(
+      kind: StoneKind.polish,
+      name: L('세공돌', 'Polish'),
+      tier: 3,
+      effect:
+          L('놓을 때 옆 기본돌 1개를 배율돌로 바꿈', 'Turns 1 adjacent Basic into a Double'),
+      glyph: StoneGlyph.polish),
+  StoneDef(
+      kind: StoneKind.lastStand,
+      name: L('배수진돌', 'Last Stand'),
+      tier: 3,
+      effect: L('정산 때 남은 리롤이 없으면 ×3', '×3 if you have no rerolls left'),
+      label: '×3',
+      badge: StoneBadge.empty),
+  StoneDef(
+      kind: StoneKind.dragon,
+      name: L('용돌', 'Dragon'),
+      tier: 4,
+      effect: L(
+          '포함된 4목 이상은 줄 길이만큼 ×n (5목 ×5)', '×n for rows of 4+, n = row length'),
+      label: '×n',
+      badge: StoneBadge.dragon),
+  StoneDef(
+      kind: StoneKind.meteor,
+      name: L('운석돌', 'Meteor'),
+      tier: 4,
+      effect: L('놓을 때 같은 가로줄의 라이벌 돌을 모두 제거',
+          'Removes every rival stone in its horizontal row'),
+      glyph: StoneGlyph.meteor),
 ];
 
 final Map<StoneKind, StoneDef> stoneDefs = {for (final d in _defs) d.kind: d};
@@ -581,4 +719,23 @@ const List<StoneKind> unlockOrder = [
   StoneKind.lastCar,
   StoneKind.island,
   StoneKind.perfect,
+  // 2026-12-24 추가분 (firstUnlocks 뒤에만 덧붙인다)
+  StoneKind.buddy,
+  StoneKind.chain,
+  StoneKind.gear,
+  StoneKind.gift,
+  StoneKind.seed,
+  StoneKind.mirrorStone,
+  StoneKind.lastStand,
+  StoneKind.push,
+  StoneKind.fence,
+  StoneKind.relicStone,
+  StoneKind.longRow,
+  StoneKind.meteor,
+  StoneKind.revenge,
+  StoneKind.polish,
+  StoneKind.dragon,
 ];
+
+/// 처음 나온 돌 수. 1~2회차 오늘의 판은 이 돌들만 쓴다.
+const int firstUnlocks = 33;

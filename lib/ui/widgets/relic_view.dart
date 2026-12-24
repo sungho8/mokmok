@@ -42,6 +42,20 @@ const _icons = {
   Relic.golden: Icons.workspace_premium_rounded,
   Relic.timeTravel: Icons.history_rounded,
   Relic.conquest: Icons.flag_rounded,
+  Relic.corners: Icons.crop_free_rounded,
+  Relic.evenRows: Icons.looks_two_rounded,
+  Relic.basics: Icons.circle_rounded,
+  Relic.bigFamily: Icons.groups_rounded,
+  Relic.bounty: Icons.paid_rounded,
+  Relic.pairs: Icons.join_inner_rounded,
+  Relic.diversity: Icons.palette_rounded,
+  Relic.compass: Icons.explore_rounded,
+  Relic.gilded: Icons.touch_app_rounded,
+  Relic.encore: Icons.repeat_rounded,
+  Relic.finale: Icons.celebration_rounded,
+  Relic.alchemy: Icons.science_rounded,
+  Relic.truce: Icons.handshake_rounded,
+  Relic.allIn: Icons.whatshot_rounded,
 };
 
 IconData relicIcon(Relic r) => _icons[r]!;

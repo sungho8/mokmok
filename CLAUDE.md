@@ -22,7 +22,7 @@
   - (회사 노트북에서는 SSH 별칭 `git@github-sungho8:sungho8/mokmok.git`을 썼음)
 - 개발 환경: **Flutter 3.44.9** (`.fvmrc`, FVM. 2026-12-23 사용자 요청으로 3.50.1에서 낮춤). Android는 Gradle 9.3.1 / AGP 9.1.1로 맞춰져 있음. 첫 Android 빌드는 Gradle 받느라 6분 이상 걸림.
 - 호스팅: Firebase 프로젝트 `mokmok-proto` → https://mokmok-proto.web.app (Firebase CLI 로그인 계정: 개인 gmail. 배포가 "Failed to get Firebase project"로 실패하면 토큰 만료 → 사용자가 `firebase login --reauth`)
-  - 배포: `flutter build web --release && firebase deploy --only hosting`
+  - 배포: `tool/deploy_web.sh`
   - 테스트용: `?stage=2` 처럼 붙이면 모든 스테이지가 열리고 그 스테이지를 바로 시작 (앱은 `--dart-define=STAGE=30`)
 - 기획서: Notion 개인 페이지 "목목(MokMok) — 게임 기획서" v0.5 (18장 = 로드맵) (page id `428f1e1e-c716-8178-968f-e2d8c2f3f63b`)
 - 디자인 캔버스: 이전 계정 claude.ai 아티팩트 "목목(MokMok) 디자인 톤 비교" (돌 아이콘 50종 가이드, 메인 컬러 비교, 프로토타입 6화면, 톤 비교). 새 계정에서 수정 불가 → 필요하면 공유 링크로 보거나 다시 만들 것.
@@ -107,11 +107,20 @@
 - `lib/ui/` theme(색 토큰 C), widgets(board_view, stone_view, common), screens
 - 테스트: `test/scoring_test.dart`, `test/stones_test.dart`, `test/stages_test.dart`(규칙·30스테이지 끝까지 두기), `test/scroll_test.dart`(작은 화면 4종에서 버튼까지 닿는지), `test/flow_test.dart`(한 판 끝까지 두고 정산 전에 저장되는지), `test/hints_test.dart`(돌 고를 때 판 위 힌트·효과 칩). 밸런스 봇 `tool/simulate.dart`(`dart run tool/simulate.dart 200`)
 
+## 콘텐츠 추가 (2026-12-24)
+- **스테이지 50개**(31~50: 구름 섬 · 산호 바다 · 얼음 동굴 · 용암 성), **돌 65종**, **유물 50종**. 위쪽의 '30스테이지·50종·36종'은 그 전 기록.
+- 새 판 규칙 6가지(`StageRule`): `gold` 황금 칸(지나는 줄 ×2, 라이벌 줄도) · `copycat` 따라쟁이(첫 수를 정반대 칸에) · `tide` 물살(돌이 오른쪽으로 한 칸) · `wrapY` 위아래 연결 · `melt` 녹는 얼음 · `raid` 습격(기본돌만 빼앗김). 간격은 `eventEvery`.
+- 판 배율: 31~40 ×16, 41~50 ×32. 라이벌이 하나인 판은 줄이 훨씬 많이 생겨 ×4 / ×8.
+- 급수는 30스테이지와 50스테이지를 깰 때 오른다(`ranksUp`). 봇 목표 통과율은 31스테이지 50% → 50스테이지 38%(보스 −8%p).
+- **돌·유물을 더 넣을 때**: enum과 `unlockOrder`의 **맨 뒤에만** 붙이고, `daily.dart`에서 다음 날 회차부터 나오게 나눈다. 이미 나간 회차의 판이 바뀌면 사람마다 다른 판이 된다. 스토어 앱이 나가면 옛 버전 사용자도 생각해 며칠 뒤 회차로 잡을 것.
+- 규칙 테스트는 `test/content2_test.dart`.
+
 ## 오늘의 판 · 랭킹 · 공유 (2026-12-23)
 - **오늘의 판**(`core/daily.dart`): 1회차 = 2026-12-23. 날짜에서 시드를 만들고 `RunState(fair: true)`가 수마다 따로 난수를 써서 모두 같은 판·상점·유물·라이벌을 받는다. 난수는 `SeededRandom`(곱셈 없는 xorshift32, 웹과 앱 결과가 같음). **`core/seeded.dart`·상점·라이벌 규칙을 바꾸면 그날 판이 달라지니** `daily_test.dart` 기준값을 확인할 것.
 - 돌은 모두 열린 상태, 급수 영향 없음. **하루 첫 판만 기록**, 다시 두면 '연습'. 행동 기록(`dailyLog`)을 저장해 껐다 켜도 같은 자리부터 이어 둔다.
 - **랭킹**(`services/rank_service.dart`): 익명 로그인 + Firestore REST. `--dart-define=FIREBASE_API_KEY=` 없으면 칸이 통째로 숨는다. '올리기'를 누르기 전에는 아무것도 보내지 않음. 규칙은 `firestore.rules`. 점수는 기기에서 계산해 올리므로 조작을 완전히 막지는 못한다.
-  - 켜는 순서: Firebase 웹 앱 등록 → 익명 로그인 켜기 → Firestore 만들기 → `firebase deploy --only firestore:rules` → 키를 넣어 빌드. **아직 하지 않음** (2026-12-24 기준 Firestore API 꺼져 있음, 웹 앱 없음).
+  - **2026-12-24에 켬.** Firestore `(default)`는 서울(asia-northeast3, 위치는 못 바꿈), 익명 로그인 켜짐. 웹 배포는 `tool/deploy_web.sh`(키를 Firebase에서 읽어 넣어 빌드·배포). 규칙을 고치면 `firebase deploy --only firestore:rules`.
+  - 이상한 닉네임·점수는 콘솔에서 `daily/{회차}/scores`의 문서를 지운다.
 - **공유**(`services/share_service.dart`): 결과 그림 + 글. 주소는 `kPlayUrl`.
 - **글자**: 화면 문구는 전부 `L('한국어', 'English')`(`core/lang.dart`), 기기 언어로 정함. `english_test.dart`가 한글이 남았는지 검사.
 - **목목이**: `widgets/mok_character.dart`의 `MokPainter`/`MokBuddy`(머리띠 색 = 급수, 표정 여러 개). 라이벌·보스도 같은 그림에 색만 다름.

@@ -110,16 +110,44 @@ void main() {
     });
 
     testWidgets('홈 지도: 다 깼을 때 $tag', (t) async {
-      await pumpApp(t, size, (c) => c.mapSeen = c.progress.maxCleared = 30);
+      await pumpApp(t, size, (c) => c.mapSeen = c.progress.maxCleared = 50);
       expect(find.text('다시 도전'), findsOneWidget);
       await t.tap(find.byKey(const ValueKey('play')));
       await t.pump(const Duration(milliseconds: 500));
-      expect(c.run!.stageIndex, 29);
+      expect(c.run!.stageIndex, 49);
     });
 
     testWidgets('스테이지 소개 $tag', (t) async {
       await pumpApp(t, size, (c) => c.startStage(0));
       await reach(t, find.textContaining('시작'));
+    });
+
+    testWidgets('새 지역 판: 소개부터 첫 수까지 $tag', (t) async {
+      GameController.pace = 0;
+      addTearDown(() => GameController.pace = 1);
+      for (final n in [35, 45, 49, 50]) {
+        late GameController g;
+        await pumpApp(t, size, (c) {
+          g = c;
+          c.startStage(n - 1);
+        });
+        await t.pump(const Duration(seconds: 1));
+        g.beginStage();
+        await t.pump(const Duration(milliseconds: 300));
+        for (var k = 0; k < 6; k++) {
+          final i = [
+            for (var i = 0; i < g.stage!.board.cells.length; i++)
+              if (g.run!.canPlace(g.stage!, i)) i
+          ].first;
+          await g.tapCell(i);
+          await t.pump(const Duration(milliseconds: 300));
+          if (g.relicOffer != null) g.pickRelic(g.relicOffer!.first);
+        }
+        await t.pump(const Duration(milliseconds: 300));
+        expect(g.stage!.turn, greaterThan(3));
+        await t.pumpWidget(const SizedBox());
+        await t.pump(const Duration(seconds: 3));
+      }
     });
 
     testWidgets('스테이지 소개: 규칙이 많은 30스테이지 $tag', (t) async {
@@ -141,7 +169,7 @@ void main() {
         c.progress.maxCleared = 10;
         c.progress.stars = {1: 3, 2: 2};
       });
-      expect(find.text('13 / 90'), findsOneWidget);
+      expect(find.text('13 / 150'), findsOneWidget);
     });
 
     testWidgets('첫 판 안내: 처음이면 안내 → 고른 스테이지 $tag', (t) async {
@@ -157,7 +185,7 @@ void main() {
         await t.ensureVisible(board);
         await t.pump();
         await t.tapAt(t.getTopLeft(board) + p);
-        for (var i = 0; i < 30; i++) {
+        for (var i = 0; i < 50; i++) {
           await t.pump(const Duration(milliseconds: 50));
         }
       }

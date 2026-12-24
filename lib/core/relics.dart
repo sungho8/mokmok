@@ -41,7 +41,26 @@ enum Relic {
   golden,
   timeTravel,
   conquest,
+
+  // 2026-12-24 추가 (뒤에만 덧붙인다: 순서가 오늘의 판에 쓰인다)
+  corners,
+  evenRows,
+  basics,
+  bigFamily,
+  bounty,
+  pairs,
+  diversity,
+  compass,
+  gilded,
+  encore,
+  finale,
+  alchemy,
+  truce,
+  allIn,
 }
+
+/// 처음 나온 유물 수. 1~2회차 오늘의 판은 이 유물들만 쓴다.
+const int firstRelics = 36;
 
 /// 유물 등급. 등급 구성은 임시이며 나중에 다시 나눈다.
 enum RelicGrade { common, rare }
@@ -160,6 +179,69 @@ final List<RelicDef> _defs = [
       instant: true),
   RelicDef(Relic.conquest, L('정복', 'Conquest'), _r, L('보드', 'Board'),
       L('판의 60% 이상이 내 돌이면 정산 +40', '+40 if 60% of the board is yours')),
+  // ── 2026-12-24 추가 ──
+  RelicDef(Relic.corners, L('네 귀퉁이', 'Four Corners'), _c, L('보드', 'Board'),
+      L('구석 칸에 있는 내 돌 1개당 +6', '+6 per stone of yours in a corner')),
+  RelicDef(Relic.evenRows, L('짝수의 법칙', 'Even Rule'), _c, L('n목 특화', 'Rows'),
+      L('4목과 6목 +5', 'Rows of 4 or 6 get +5')),
+  RelicDef(Relic.basics, L('기본기', 'Fundamentals'), _c, L('돌', 'Stone'),
+      L('줄 안의 기본돌 1개당 +2', '+2 per Basic stone in a row')),
+  RelicDef(Relic.bigFamily, L('대가족', 'Big Family'), _c, L('줄', 'Row'),
+      L('내 줄이 10개 이상이면 정산 +25', '+25 if you have 10+ rows')),
+  RelicDef(
+      Relic.bounty,
+      L('현상금', 'Bounty'),
+      _c,
+      L('라이벌', 'Rival'),
+      L('이번 판에 빼앗거나 없앤 라이벌 돌 1개당 +6',
+          '+6 per rival stone you took or removed')),
+  RelicDef(Relic.pairs, L('짝 맞추기', 'Matching Pairs'), _c, L('돌', 'Stone'),
+      L('같은 특수 돌이 2개 모일 때마다 +10', '+10 for every 2 matching special stones')),
+  RelicDef(Relic.diversity, L('팔방미인', 'All-Rounder'), _c, L('돌', 'Stone'),
+      L('판 위 특수 돌 종류 1개당 +2', '+2 per kind of special stone on the board')),
+  RelicDef(
+      Relic.compass,
+      L('나침반', 'Compass'),
+      _c,
+      L('보드', 'Board'),
+      L('가로·세로·두 대각선 줄이 모두 있으면 +20',
+          '+20 if you have rows in all 4 directions')),
+  RelicDef(
+      Relic.gilded,
+      L('황금 손길', 'Gilded Touch'),
+      _c,
+      L('즉시', 'Instant'),
+      L('내가 노리는 빈칸 1곳을 황금 칸으로 (지나는 줄 ×2)',
+          'Turns 1 good empty cell to gold (rows through it ×2)'),
+      instant: true),
+  RelicDef(Relic.encore, L('앙코르', 'Encore'), _r, L('줄', 'Row'),
+      L('가장 점수가 큰 내 줄을 한 번 더 받음', 'Your best row scores twice')),
+  RelicDef(
+      Relic.finale,
+      L('피날레', 'Finale'),
+      _r,
+      L('타이밍', 'Timing'),
+      L('마지막 5수 안에 둔 돌이 있는 줄 ×2',
+          'Rows with a stone from your last 5 moves ×2')),
+  RelicDef(
+      Relic.alchemy,
+      L('연금술', 'Alchemy'),
+      _r,
+      L('즉시', 'Instant'),
+      L('내가 노리는 빈칸 3곳을 황금 칸으로 (지나는 줄 ×2)',
+          'Turns 3 good empty cells to gold (rows through them ×2)'),
+      instant: true),
+  RelicDef(Relic.truce, L('휴전', 'Truce'), _r, L('즉시', 'Instant'),
+      L('라이벌이 다음 3수를 쉼', 'The rival skips its next 3 moves'),
+      instant: true),
+  RelicDef(
+      Relic.allIn,
+      L('올인', 'All In'),
+      _r,
+      L('즉시', 'Instant'),
+      L('남은 리롤을 모두 버리고 지금 상점을 전설 돌로 채움',
+          'Spend all rerolls to fill the shop with Legendary stones'),
+      instant: true),
 ];
 
 final Map<Relic, RelicDef> relicDefs = {for (final d in _defs) d.relic: d};

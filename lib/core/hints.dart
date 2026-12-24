@@ -36,9 +36,7 @@ String? spotCondition(Board b, int i, StoneKind kind) {
     case StoneKind.glass:
       return rivalN == 0 ? '×5' : null;
     case StoneKind.corner:
-      final corner = (b.isWall(x - 1, y) || b.isWall(x + 1, y)) &&
-          (b.isWall(x, y - 1) || b.isWall(x, y + 1));
-      return corner ? '×4' : null;
+      return b.isCornerCell(i) ? '×4' : null;
     case StoneKind.balance:
       return mineN > 0 && mineN == rivalN ? '×3' : null;
     case StoneKind.packed:
@@ -52,8 +50,29 @@ String? spotCondition(Board b, int i, StoneKind kind) {
           .neighbors8(x, y)
           .every((p) => b.isWall(p.$1, p.$2) || b.at(p.$1, p.$2) == Cell.rival);
       return alone ? '+25' : null;
+    case StoneKind.buddy:
+      final n = b.specialNeighbors(i);
+      return n > 0 ? '+${2 * n}' : null;
+    case StoneKind.mirrorStone:
+      final o = b.opposite(i);
+      return o != i && b.cells[o] == Cell.mine ? '×3' : null;
+    case StoneKind.chain:
+      return b.lastTurn > 0 && b.touchesTurn(i, b.lastTurn) ? '×3' : null;
+    case StoneKind.polish:
+      return b.neighbors8(x, y).any((p) =>
+              b.at(p.$1, p.$2) == Cell.mine &&
+              b.kinds[b.indexAt(p.$1, p.$2)] == StoneKind.basic)
+          ? ''
+          : null;
+    case StoneKind.meteor:
+      final n = [
+        for (var c = 0; c < b.width; c++)
+          if (b.at(c, y) == Cell.rival) c
+      ].length;
+      return n > 0 ? L('$n개', '$n') : null;
     case StoneKind.bomb:
     case StoneKind.absorb:
+    case StoneKind.push:
       return rivalN > 0 ? '' : null;
     case StoneKind.flip:
       return rivalN > 0 ? L('$rivalN개', '$rivalN') : null;

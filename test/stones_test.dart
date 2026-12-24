@@ -29,17 +29,17 @@ int mineTotal(Board b, [Set<Relic> relics = const {}]) =>
     Scorer.score(b, relics).mine.fold(0, (s, l) => s + l.total);
 
 void main() {
-  test('돌 50종, 해금 순서에 빠지거나 겹치는 돌 없음', () {
-    expect(StoneKind.values.length, 50);
-    expect(stoneDefs.length, 50);
+  test('돌 65종, 해금 순서에 빠지거나 겹치는 돌 없음', () {
+    expect(StoneKind.values.length, 65);
+    expect(stoneDefs.length, 65);
     final all = [...starterPool, ...unlockOrder];
     expect(all.toSet().length, all.length);
     expect(all.toSet(), StoneKind.values.toSet());
   });
 
-  test('유물 36종', () {
-    expect(Relic.values.length, 36);
-    expect(relicDefs.length, 36);
+  test('유물 50종', () {
+    expect(Relic.values.length, 50);
+    expect(relicDefs.length, 50);
   });
 
   group('줄 길이·배율', () {

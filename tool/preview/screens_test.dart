@@ -4,11 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mokmok/core/board.dart';
+import 'package:mokmok/core/relics.dart';
+import 'package:mokmok/core/run.dart';
 import 'package:mokmok/core/stones.dart';
 import 'package:mokmok/game_controller.dart';
 import 'package:mokmok/main.dart';
 import 'package:mokmok/services/rank_service.dart';
 import 'package:mokmok/services/storage.dart';
+import 'package:mokmok/ui/theme.dart';
+import 'package:mokmok/ui/widgets/relic_view.dart';
+import 'package:mokmok/ui/widgets/stone_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
@@ -81,6 +86,73 @@ void main() {
     await t.pump(const Duration(seconds: 31));
   }
 
+  for (final n in [34, 39, 44, 49]) {
+    testWidgets(
+        'map_$n',
+        (t) => shot(t, 'map_$n', (c) {
+              c.mapSeen = c.progress.maxCleared = n;
+            }));
+  }
+  for (final n in [31, 40, 45, 50]) {
+    testWidgets(
+        'stage_$n',
+        (t) => shot(t, 'stage_$n', (c) {
+              c.startStage(n - 1);
+              c.beginStage();
+              final s = c.stage!, b = s.board;
+              final free = b.empties;
+              const kinds = StoneKind.values;
+              for (var k = 0; k < 14; k++) {
+                final i = free[(k * 7 + 3) % free.length];
+                if (b.cells[i] != Cell.empty) continue;
+                k % 3 == 2
+                    ? b.cells[i] = Cell.rival
+                    : b.takeAsMine(i, kinds[50 + k], k ~/ 2 + 1);
+              }
+              s.turn = 12;
+              s.shop = [StoneKind.dragon, StoneKind.meteor, StoneKind.polish];
+              s.event = {
+                31: null,
+                40: StageRule.tide,
+                45: StageRule.melt,
+                50: StageRule.raid
+              }[n];
+            }, ms: 600));
+  }
+  testWidgets('intro_50', (t) => shot(t, 'intro_50', (c) => c.startStage(49)));
+  testWidgets('sheet', (t) async {
+    t.view.physicalSize = const Size(1500, 1500);
+    t.view.devicePixelRatio = 2;
+    addTearDown(t.view.reset);
+    Widget cell(Widget icon, String name, String text) => SizedBox(
+        width: 140,
+        height: 112,
+        child: Column(children: [
+          icon,
+          const SizedBox(height: 4),
+          Text(name, style: ts(13)),
+          Text(text,
+              textAlign: TextAlign.center,
+              style: ts(10, w: FontWeight.w400, c: C.muted))
+        ]));
+    await t.pumpWidget(MaterialApp(
+        debugShowCheckedModeBanner: false,
+        theme: buildTheme(),
+        home: Scaffold(
+            body: Padding(
+                padding: const EdgeInsets.all(20),
+                child: Wrap(children: [
+                  for (final k in StoneKind.values.skip(50))
+                    cell(StoneView(kind: k, size: 44, cut: Colors.white),
+                        stoneDefs[k]!.name, stoneDefs[k]!.effect),
+                  for (final r in Relic.values.skip(36))
+                    cell(RelicIcon(r, size: 44), relicDefs[r]!.name,
+                        relicDefs[r]!.effect),
+                ])))));
+    await t.pump();
+    await expectLater(
+        find.byType(MaterialApp), matchesGoldenFile('out/sheet.png'));
+  });
   testWidgets('daily_result', (t) => daily(t, 'daily_result'));
   testWidgets('daily_share', (t) => daily(t, 'daily_share', share: true));
   testWidgets(

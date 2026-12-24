@@ -13,7 +13,7 @@ service cloud.firestore {
         && request.resource.data.name.size() <= 10
         && request.resource.data.score is int
         && request.resource.data.score >= -100000
-        && request.resource.data.score <= 1000000
+        && request.resource.data.score <= 100000000
         && request.resource.data.stars is int
         && request.resource.data.stars >= 0
         && request.resource.data.stars <= 3

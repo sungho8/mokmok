@@ -12,9 +12,9 @@
 lib/
   core/        순수 Dart 게임 로직 (Flutter 의존성 없음)
     board.dart      판, 칸 상태
-    stones.dart     돌 50종
-    relics.dart     유물 36종
-    stages.dart     스테이지 30개
+    stones.dart     돌 65종
+    relics.dart     유물 50종
+    stages.dart     스테이지 50개
     scoring.dart    줄 판정, 점수 계산
     rival_ai.dart   라이벌 AI
     run.dart        스테이지, 상점, 런 진행
@@ -44,7 +44,5 @@ Flutter 버전은 `.fvmrc`(3.44.9). 화면 그림 보기: `flutter test tool/pre
 ## 배포 (Firebase Hosting)
 
 ```bash
-# 랭킹을 켜려면 --dart-define=FIREBASE_API_KEY=… 를 붙인다 (없으면 랭킹 칸이 숨음)
-flutter build web --release
-firebase deploy --only hosting
+tool/deploy_web.sh   # 랭킹 키를 넣어 빌드하고 배포
 ```

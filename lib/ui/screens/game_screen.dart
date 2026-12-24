@@ -181,7 +181,16 @@ class _GameScreenState extends State<GameScreen> {
                   child: IgnorePointer(
                     child: _RivalBanner(
                         key: ValueKey('rb${c.rivalTurnId}'),
-                        count: s.def.rivalPerTurn),
+                        count: s.def.rivalPerTurn,
+                        resting: c.rivalResting),
+                  ),
+                ),
+              if (!c.busy && s.event != null)
+                Positioned(
+                  top: -18,
+                  child: IgnorePointer(
+                    child: _EventToast(
+                        key: ValueKey('ev${c.rivalTurnId}'), event: s.event!),
                   ),
                 ),
             ],
@@ -421,7 +430,10 @@ class _GameScreenState extends State<GameScreen> {
                             if (!relicsDone) L('유물까지 $left수', 'Relic in $left'),
                             // 특징이 있는 판은 자리가 좁아 남은 칸 대신 특징을.
                             s.def.featureLabel.isNotEmpty
-                                ? s.def.featureLabel
+                                ? s.def.rules.length > 2
+                                    ? L('규칙 ${s.def.rules.length}개',
+                                        '${s.def.rules.length} rules')
+                                    : s.def.featureLabel
                                 : L('남은 칸 ${c.remainingCells}',
                                     '${c.remainingCells} cells left'),
                           ].join(' · '),
@@ -754,8 +766,11 @@ class _GameScreenState extends State<GameScreen> {
 
 /// 라이벌 차례가 시작될 때 판 위로 지나가는 띠.
 class _RivalBanner extends StatelessWidget {
-  const _RivalBanner({super.key, required this.count});
+  const _RivalBanner({super.key, required this.count, this.resting = false});
   final int count;
+
+  /// 휴전으로 쉬는 중.
+  final bool resting;
 
   @override
   Widget build(BuildContext context) {
@@ -789,11 +804,64 @@ class _RivalBanner extends StatelessWidget {
             ],
           ),
           child: Text(
-              count > 1
-                  ? L('라이벌 차례 ×$count', 'Rival turn ×$count')
-                  : L('라이벌 차례', 'Rival turn'),
+              resting
+                  ? L('라이벌 휴식', 'Rival rests')
+                  : count > 1
+                      ? L('라이벌 차례 ×$count', 'Rival turn ×$count')
+                      : L('라이벌 차례', 'Rival turn'),
               style: ts(22, w: FontWeight.w800, c: Colors.white)),
         ),
+      ),
+    );
+  }
+}
+
+/// 물살·얼음·습격처럼 판에서 저절로 일어난 일을 알리는 띠.
+class _EventToast extends StatelessWidget {
+  const _EventToast({super.key, required this.event});
+  final StageRule event;
+
+  @override
+  Widget build(BuildContext context) {
+    final (icon, text, color) = switch (event) {
+      StageRule.tide => (
+          Icons.waves_rounded,
+          L('물살에 돌이 밀렸어요', 'The tide moved the stones'),
+          const Color(0xFF0369A1)
+        ),
+      StageRule.melt => (
+          Icons.ac_unit_rounded,
+          L('얼음이 하나 녹았어요', 'An ice cell melted'),
+          const Color(0xFF0369A1)
+        ),
+      StageRule.raid => (
+          Icons.local_fire_department_rounded,
+          L('내 돌 하나를 빼앗겼어요', 'You lost a stone'),
+          C.rivalInk
+        ),
+      _ => (
+          Icons.lock_rounded,
+          L('이끼가 번졌어요', 'The moss spread'),
+          const Color(0xFF475569)
+        ),
+    };
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 1900),
+      builder: (_, t, child) => Opacity(
+        opacity: (t / 0.12).clamp(0.0, 1.0) *
+            (1 - ((t - 0.8) / 0.2).clamp(0.0, 1.0)),
+        child: child,
+      ),
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(10, 7, 14, 7),
+        decoration: BoxDecoration(
+            color: color, borderRadius: BorderRadius.circular(999)),
+        child: Row(mainAxisSize: MainAxisSize.min, children: [
+          Icon(icon, size: 18, color: Colors.white),
+          const SizedBox(width: 6),
+          Text(text, style: ts(14, c: Colors.white)),
+        ]),
       ),
     );
   }

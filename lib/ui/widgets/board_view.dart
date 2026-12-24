@@ -355,6 +355,7 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
     final board = widget.board;
     final c = board.cells[i];
     if (c == Cell.hole) return SizedBox.square(dimension: size);
+    final gold = board.gold.contains(i);
     if (c == Cell.lock) {
       final can = widget._tappable(i);
       return GestureDetector(
@@ -363,12 +364,29 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
           width: size,
           height: size,
           decoration: BoxDecoration(
-              color: widget.dark ? BoardDark.lock : const Color(0xFFD1D5DB),
+              color: widget.dark
+                  ? BoardDark.lock
+                  : board.icy
+                      ? const Color(0xFFBAE6FD)
+                      : const Color(0xFFD1D5DB),
               borderRadius: BorderRadius.circular(radius),
-              border: can ? Border.all(color: C.primaryInk, width: 2) : null),
-          child: Icon(can ? Icons.add_rounded : Icons.lock_rounded,
+              border: can
+                  ? Border.all(color: C.primaryInk, width: 2)
+                  : gold
+                      ? Border.all(color: C.gold, width: 2)
+                      : null),
+          child: Icon(
+              can
+                  ? Icons.add_rounded
+                  : board.icy
+                      ? Icons.ac_unit_rounded
+                      : Icons.lock_rounded,
               size: size * 0.42,
-              color: widget.dark ? BoardDark.board : Colors.white),
+              color: widget.dark
+                  ? BoardDark.board
+                  : board.icy
+                      ? const Color(0xFF0284C7)
+                      : Colors.white),
         ),
       );
     }
@@ -385,6 +403,9 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
       };
     } else if (rival) {
       bg = dark ? BoardDark.rivalCell : C.rivalSoft;
+    }
+    if (gold && c == Cell.empty) {
+      bg = dark ? const Color(0xFF4A3B12) : const Color(0xFFFDE68A);
     }
     if (focus && heat == null && c == Cell.mine) bg = C.line;
     if (focus && c == Cell.rival && dark) bg = BoardDark.rivalFocus;
@@ -419,11 +440,15 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
                       ? Border.all(color: C.primary, width: 2)
                       : i == widget.lastBombed
                           ? Border.all(color: C.rival, width: 2)
-                          : null,
+                          : gold
+                              ? Border.all(color: C.gold, width: 2.5)
+                              : null,
         ),
         child: guard
             ? Icon(Icons.shield_rounded, size: size * 0.5, color: C.primary)
-            : null,
+            : gold && c == Cell.empty && !widget.hints.containsKey(i)
+                ? Icon(Icons.star_rounded, size: size * 0.5, color: C.gold)
+                : null,
       ),
     );
   }
@@ -745,13 +770,14 @@ class _Geo {
       );
 }
 
-/// 줄 양 끝 화면 좌표. 좌우 연결 판에서 끊겨 보이는 줄은 가장 긴 조각만 잇는다.
+/// 줄 양 끝 화면 좌표. 이어진 판에서 끊겨 보이는 줄은 가장 긴 조각만 잇는다.
 (Offset, Offset) _ends(Board b, _Geo g, LineResult l) {
   final cells = l.line.cells;
   var bestS = 0, bestE = 0, s = 0;
   for (var k = 1; k <= cells.length; k++) {
-    final cut =
-        k == cells.length || (b.xOf(cells[k]) - b.xOf(cells[k - 1])).abs() > 1;
+    final cut = k == cells.length ||
+        (b.xOf(cells[k]) - b.xOf(cells[k - 1])).abs() > 1 ||
+        (b.yOf(cells[k]) - b.yOf(cells[k - 1])).abs() > 1;
     if (!cut) continue;
     if (k - 1 - s > bestE - bestS) {
       bestS = s;
