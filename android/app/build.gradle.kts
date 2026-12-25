@@ -49,8 +49,9 @@ android {
     buildTypes {
         release {
             // key.properties 가 없으면 디버그 키로 서명한다 (에뮬 확인용, 스토어에는 못 올림).
-            if (!hasUploadKey) {
-                logger.warn("android/key.properties 없음: 릴리스 빌드를 디버그 키로 서명합니다.")
+            // flutter build 는 Gradle을 -q 로 돌려서 warn 은 보이지 않는다. quiet 로 남긴다.
+            if (!hasUploadKey && gradle.startParameter.taskNames.any { it.contains("Release") }) {
+                logger.quiet("android/key.properties 없음: 릴리스 빌드를 디버그 키로 서명합니다.")
             }
             signingConfig = signingConfigs.getByName(if (hasUploadKey) "release" else "debug")
         }
