@@ -140,7 +140,7 @@
 - **오늘의 판**(`core/daily.dart`): 1회차 = 2026-12-23. 날짜에서 시드를 만들고 `RunState(fair: true)`가 수마다 따로 난수를 써서 모두 같은 판·상점·유물·라이벌을 받는다. 난수는 `SeededRandom`(곱셈 없는 xorshift32, 웹과 앱 결과가 같음). **`core/seeded.dart`·상점·라이벌 규칙을 바꾸면 그날 판이 달라지니** `daily_test.dart` 기준값을 확인할 것.
 - 돌은 모두 열린 상태, 급수 영향 없음. **하루 첫 판만 기록**, 다시 두면 '연습'. 행동 기록(`dailyLog`)을 저장해 껐다 켜도 같은 자리부터 이어 둔다.
 - **랭킹**(`services/rank_service.dart`): 익명 로그인 + Firestore REST. `--dart-define=FIREBASE_API_KEY=` 없으면 칸이 통째로 숨는다. '올리기'를 누르기 전에는 아무것도 보내지 않음. 규칙은 `firestore.rules`. 점수는 기기에서 계산해 올리므로 조작을 완전히 막지는 못한다.
-  - **2026-12-24에 켬.** Firestore `(default)`는 서울(asia-northeast3, 위치는 못 바꿈), 익명 로그인 켜짐. 웹 배포는 `tool/deploy_web.sh`(키를 Firebase에서 읽어 넣어 빌드·배포). 규칙을 고치면 `firebase deploy --only firestore:rules`.
+  - **2026-12-24에 켬.** Firestore `(default)`는 서울(asia-northeast3, 위치는 못 바꿈), 익명 로그인 켜짐. 웹 배포는 `tool/deploy_web.sh`(키를 Firebase에서 읽어 넣어 빌드·배포). Android 릴리스는 `tool/build_android.sh`(APK) / `tool/build_android.sh appbundle`(AAB), 키는 같은 방식으로 넣는다. 규칙을 고치면 `firebase deploy --only firestore:rules`.
   - 이상한 닉네임·점수는 콘솔에서 `daily/{회차}/scores`의 문서를 지운다.
 - **공유**(`services/share_service.dart`): 결과 그림 + 글. 주소는 `kPlayUrl`.
 - **글자**: 화면 문구는 전부 `L('한국어', 'English')`(`core/lang.dart`). 값은 `$` 대신 자리로 넣는다: `L('{0}판 뒤', 'In {0}', [left])`. 기기에 설정된 언어를 앞에서부터 보고 정함(없으면 영어). `english_test.dart`·`japanese_test.dart`가 한글이 남았거나 글자가 잘리는지, `l10n_test.dart`가 자리와 빠진 번역을 검사.
