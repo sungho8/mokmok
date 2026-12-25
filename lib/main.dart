@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'game_controller.dart';
 import 'core/lang.dart';
+import 'services/play_log.dart';
 import 'services/rank_service.dart';
 import 'services/sfx.dart';
 import 'services/storage.dart';
@@ -9,6 +10,7 @@ import 'ui/screens/collection_screen.dart';
 import 'ui/screens/game_screen.dart';
 import 'ui/screens/home_screen.dart';
 import 'ui/screens/intro_screen.dart';
+import 'ui/screens/plays_screen.dart';
 import 'ui/screens/settlement_screen.dart';
 import 'ui/screens/tutorial_screen.dart';
 import 'ui/theme.dart';
@@ -20,6 +22,8 @@ Future<void> main() async {
       WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'ko';
   final progress = await Progress.load();
   await RankService.I.load();
+  await PlayLog.I.load();
+  AppLifecycleListener(onHide: PlayLog.I.hide, onShow: PlayLog.I.show);
   // 효과음은 백그라운드로 불러옴 (기다리지 않음).
   Fx.I.init();
   runApp(MokMokApp(controller: GameController(progress)));
@@ -66,6 +70,7 @@ class MokMokApp extends StatelessWidget {
   Widget _screen(GameController c) => switch (c.screen) {
         Screen.home => HomeScreen(c: c),
         Screen.collection => CollectionScreen(c: c),
+        Screen.plays => PlaysScreen(c: c),
         Screen.tutorial => TutorialScreen(c: c),
         Screen.intro => IntroScreen(c: c),
         Screen.game => GameScreen(c: c),
