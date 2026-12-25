@@ -1,4 +1,6 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import 'game_controller.dart';
 import 'core/lang.dart';
@@ -20,6 +22,15 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   Lang.ko =
       WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'ko';
+  LicenseRegistry.addLicense(() async* {
+    for (final (name, file) in [
+      ('Pretendard', 'assets/fonts/LICENSE-pretendard.txt'),
+      ('Kenney', 'assets/sfx/LICENSE-kenney.txt'),
+    ]) {
+      yield LicenseEntryWithLineBreaks(
+          [name], await rootBundle.loadString(file));
+    }
+  });
   final progress = await Progress.load();
   await RankService.I.load();
   await PlayLog.I.load();

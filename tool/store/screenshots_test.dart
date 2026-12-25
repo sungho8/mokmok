@@ -1,6 +1,7 @@
 // App Store 스크린샷을 만든다. 화면이 바뀌면 다시 돌리면 된다.
 // 실행: flutter test tool/store --update-goldens --dart-define=SHOT_LANG=ko
 //       (영어는 en)  → tool/store/out/{언어}/
+//       올리기 전에 python3 tool/store/flatten.py 로 투명 채널을 뺀다.
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
