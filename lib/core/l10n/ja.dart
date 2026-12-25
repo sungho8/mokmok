@@ -1041,6 +1041,25 @@ const jaWords = <String, String>{
   '고급': 'アンコモン',
   // Legend
   '전설': 'レジェンド',
+  // Privacy policy
+  '개인정보처리방침': 'プライバシーポリシー',
+  // Support
+  '문의하기': 'お問い合わせ',
+  // Licenses
+  '오픈소스': 'オープンソース',
+  // Delete my server data
+  '서버 기록 모두 삭제': 'サーバーの記録をすべて削除',
+  // This deletes your ranking name and scores, shared play history and anonymous account. It cannot be undone.
+  '랭킹 닉네임·점수, 보낸 플레이 기록, 익명 계정을 지워요. 되돌릴 수 없어요.':
+      'ランキングのニックネームと点数、送ったプレイ記録、匿名アカウントを削除します。元に戻せません。',
+  // Delete all
+  '모두 삭제': 'すべて削除',
+  // Everything was deleted
+  '모두 지웠어요': 'すべて削除しました',
+  // Could not delete. Check your connection
+  '지우지 못했어요. 연결을 확인해 주세요': '削除できませんでした。接続を確認してください',
+  // Retry
+  '다시 시도': '再試行',
   // Share result
   '결과 공유하기': '結果をシェア',
   // Copied. Paste it anywhere
@@ -1057,6 +1076,8 @@ const jaWords = <String, String>{
   '2~10글자로 적어 주세요': '2~10文字で入力してください',
   // Letters and numbers only
   '글자와 숫자만 쓸 수 있어요': '文字と数字だけ使えます',
+  // Please choose another name
+  '쓸 수 없는 말이 들어 있어요': '使えない言葉が入っています',
   // Today's ranking
   '오늘의 랭킹': '今日のランキング',
   // #{1} of {0}
@@ -1065,8 +1086,6 @@ const jaWords = <String, String>{
   '{0}명 참여': '{0}人参加',
   // Could not reach the ranking
   '랭킹에 연결하지 못했어요': 'ランキングに接続できませんでした',
-  // Retry
-  '다시 시도': '再試行',
   // No one yet. Be the first!
   '아직 아무도 없어요. 첫 번째가 되어 보세요!': 'まだ誰もいません。最初の1人になろう！',
   // Nickname
@@ -1076,6 +1095,14 @@ const jaWords = <String, String>{
   // Your nickname, score and stars become public. Later scores are posted automatically.
   '닉네임·점수·별이 모두에게 공개돼요. 다음부터는 저절로 올라가요.':
       'ニックネーム・点数・星が全員に公開されます。次回からは自動で登録されます。',
+  // Hidden name
+  '숨긴 닉네임': '非表示のニックネーム',
+  // Report or hide
+  '신고·숨기기': '報告・非表示',
+  // Report name
+  '닉네임 신고': 'ニックネームを報告',
+  // Hide this player
+  '이 사용자 숨기기': 'このユーザーを非表示',
   // Pick up where you left off
   '두다 만 판이 있어요': '途中の盤があります',
   // One shared board a day
