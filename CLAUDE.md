@@ -139,6 +139,10 @@
 - 폭탄이 없앤 칸은 바로 다음 라이벌 차례에 되찾지 못함(`guarded`, 방패 표시). 정산은 최대 15초 안쪽(작은 줄은 빠르게, 큰 줄 3개만 크게).
 - 화면 그림: `flutter test tool/preview --update-goldens` → `tool/preview/out/` (저장소에 안 올림).
 
+## 스토어 서명 · 앱 아이콘 (2026-12-26)
+- **Android 서명**: `android/app/build.gradle.kts`가 `android/key.properties`(storePassword·keyPassword·keyAlias·storeFile)를 읽어 업로드 키로 서명한다. 파일이 없으면 디버그 키로 빌드(에뮬 확인용, 스토어에는 못 올림). **키 파일과 비밀번호는 사용자가 직접 만들고 보관. 커밋하거나 채팅으로 묻지 말 것.**
+- **아이콘**: '라이벌 대결'(목목이 뒤에서 라이벌이 노려봄). 원본은 `tool/icon/icon.svg`, Android 적응형은 `android_background.svg` + `android_foreground.svg`(108 단위, 가운데 72가 보이는 영역). Play 스토어 등록용은 `tool/icon/play_store_512.png`. 바꿀 때는 원본을 고치고 Android `mipmap-*`, iOS `AppIcon.appiconset`, `web/icons`·`web/favicon.png`를 모두 다시 뽑는다. iOS 아이콘에는 알파 채널이 있으면 안 된다.
+
 ## 진행 상태 (2026-12-02, 회사 맥 워크트리 → main 병합)
 - 30스테이지(이 맥 워크트리)와 집 PC의 '결과 화면 → 끝 패널 합치기'를 병합. 충돌은 run/scoring(30스테이지 쪽 유지), main.dart(`kResultMinH` 삭제), `run_end_screen.dart` 삭제로 정리. analyze 0, 테스트 99개 통과.
 - (그때) 이 맥은 Flutter 3.44.9, 집 PC는 3.50.1. 2026-12-23부터 `.fvmrc`로 3.44.9 고정 — 집 PC는 `fvm install` 필요.
