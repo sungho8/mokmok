@@ -18,7 +18,7 @@ const int rerollsPerStage = 3;
 const int timeBombTurns = 4;
 
 /// 급수 표시: 18급 → 1급.
-String rankLabel(int rank) => L('$rank급', 'Rank $rank');
+String rankLabel(int rank) => L('{0}급', 'Rank {0}', [rank]);
 
 int targetFor(StageDef s, int rank) =>
     (s.baseTarget * (1 + 0.15 * (18 - rank))).round() * s.pointScale;

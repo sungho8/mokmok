@@ -285,12 +285,12 @@ class _CollectionScreenState extends State<CollectionScreen> {
       icon: open
           ? StoneView(kind: k, size: 40, cut: C.surface)
           : _locked(BoxShape.circle),
-      label: open ? stoneDefs[k]!.name : L('$left판 뒤', 'In $left'),
+      label: open ? stoneDefs[k]!.name : L('{0}판 뒤', 'In {0}', [left]),
       open: open,
       fresh: _fresh.contains(k.name),
       onTap: () => open
           ? showStoneCard(context, k, note: _used(p.stoneUses[k.name] ?? 0))
-          : _hint(L('$left판을 더 끝내면 열려요', 'Finish $left more runs to unlock')),
+          : _hint(L('{0}판을 더 끝내면 열려요', 'Runs left to unlock: {0}', [left])),
     );
   }
 
@@ -307,7 +307,7 @@ class _CollectionScreenState extends State<CollectionScreen> {
       );
 
   String _used(int n) =>
-      n == 0 ? L('아직 안 써 봤어요', 'Not used yet') : L('$n번 사용', 'Used $n×');
+      n == 0 ? L('아직 안 써 봤어요', 'Not used yet') : L('{0}번 사용', 'Used {0}×', [n]);
 
   void _hint(String text) {
     ScaffoldMessenger.of(context)

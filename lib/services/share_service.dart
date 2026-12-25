@@ -25,10 +25,10 @@ String shareText(Progress p) {
     });
   }
   final streak = p.dailyStreak >= 2
-      ? L(' · ${p.dailyStreak}일 연속', ' · ${p.dailyStreak}-day streak')
+      ? L(' · {0}일 연속', ' · {0}-day streak', [p.dailyStreak])
       : '';
   return '${L('목목 오늘의 판', 'MokMok Daily')} #${p.dailyDay}\n'
-      '${L('${p.dailyScore}점', '${p.dailyScore} pts')} $stars$streak\n'
+      '${L('{0}점', '{0} pts', [p.dailyScore])} $stars$streak\n'
       '$grid\n$kPlayUrl';
 }
 

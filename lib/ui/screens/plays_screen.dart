@@ -41,8 +41,8 @@ Future<void> askPlayConsent(BuildContext context, PlayLog log) async {
 String _time(int ms) {
   final s = (ms / 1000).round();
   return s < 60
-      ? L('$s초', '${s}s')
-      : L('${s ~/ 60}분 ${s % 60}초', '${s ~/ 60}m ${s % 60}s');
+      ? L('{0}초', '{0}s', [s])
+      : L('{0}분 {1}초', '{0}m {1}s', [s ~/ 60, s % 60]);
 }
 
 /// 플레이 기록: 요약 · 스테이지별 · 최근 판.
@@ -268,8 +268,8 @@ class _PlaysScreenState extends State<PlaysScreen> {
 
     return [
       if (_everyone)
-        _row(L('사람', 'Players'), L('${people.length}명', '${people.length}')),
-      _row(L('판 수', 'Games'), L('${s.games}판', '${s.games}')),
+        _row(L('사람', 'Players'), L('{0}명', '{0}', [people.length])),
+      _row(L('판 수', 'Games'), L('{0}판', '{0}', [s.games])),
       _row(L('한 판 시간 (중앙값)', 'Game length (median)'),
           s.medianMs == null ? '-' : _time(s.medianMs!)),
       _row(L('내 수 (중앙값)', 'My moves (median)'),
@@ -305,9 +305,8 @@ class _PlaysScreenState extends State<PlaysScreen> {
 
   Widget _stageRow(int n, PlayStats s) => _row(
       [
-        L('스테이지 $n · ${s.games}판', 'Stage $n · ${s.games} games'),
-        if (s.unfinished > 0)
-          L('두다 맒 ${s.unfinished}', '${s.unfinished} unfinished'),
+        L('스테이지 {0} · {1}판', 'Stage {0} · {1} games', [n, s.games]),
+        if (s.unfinished > 0) L('두다 맒 {0}', '{0} unfinished', [s.unfinished]),
       ].join(' · '),
       s.medianMs == null ? '-' : _time(s.medianMs!));
 
@@ -315,9 +314,9 @@ class _PlaysScreenState extends State<PlaysScreen> {
     final d = DateTime.fromMillisecondsSinceEpoch(r.at);
     String two(int n) => '$n'.padLeft(2, '0');
     final title = switch (r.mode) {
-      'daily' => L('오늘의 판 #${r.day}', 'Daily #${r.day}'),
-      'practice' => L('연습 #${r.day}', 'Practice #${r.day}'),
-      _ => L('스테이지 ${r.stage}', 'Stage ${r.stage}'),
+      'daily' => L('오늘의 판 #{0}', 'Daily #{0}', [r.day]),
+      'practice' => L('연습 #{0}', 'Practice #{0}', [r.day]),
+      _ => L('스테이지 {0}', 'Stage {0}', [r.stage]),
     };
     final result = switch (r.end) {
       PlayEnd.done => '${r.score} / ${r.target} ${'★' * r.stars}',
@@ -327,15 +326,14 @@ class _PlaysScreenState extends State<PlaysScreen> {
           : L('두는 중', 'Playing'),
     };
     final detail = [
-      if (person != null) L('$person번', 'P$person'),
+      if (person != null) L('{0}번', 'P{0}', [person]),
       '${d.month}/${d.day} ${two(d.hour)}:${two(d.minute)}',
-      L('${r.turns}수', '${r.turns} moves'),
-      L('라이벌 ${_time(r.rivalMs)}', 'rival ${_time(r.rivalMs)}'),
+      L('{0}수', '{0} moves', [r.turns]),
+      L('라이벌 {0}', 'rival {0}', [_time(r.rivalMs)]),
       if (r.settle.isNotEmpty)
         r.settle == 'skip'
-            ? L('정산 ${_time(r.settleMs)}에 건너뜀',
-                'skipped at ${_time(r.settleMs)}')
-            : L('정산 ${_time(r.settleMs)}', 'scoring ${_time(r.settleMs)}'),
+            ? L('정산 {0}에 건너뜀', 'skipped at {0}', [_time(r.settleMs)])
+            : L('정산 {0}', 'scoring {0}', [_time(r.settleMs)]),
       if (r.next.isNotEmpty)
         switch (r.next) {
           'next' => L('다음 스테이지로', 'then next stage'),

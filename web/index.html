@@ -12,6 +12,15 @@
   <meta name="theme-color" content="#FFFFFF">
   <title>목목</title>
   <link rel="manifest" href="manifest.json">
+  <script>
+    // 앱과 같은 규칙: 기기 언어 중 지원하는 첫 언어, 없으면 영어.
+    const lang = navigator.languages.map((l) => l.split('-')[0])
+        .find((l) => ['ko', 'en', 'ja'].includes(l)) || 'en';
+    if (lang !== 'ko') {
+      document.documentElement.lang = lang;
+      document.title = 'MokMok';
+    }
+  </script>
 </head>
 <body style="margin:0;background:#FFFFFF">
   <script src="flutter_bootstrap.js" async></script>

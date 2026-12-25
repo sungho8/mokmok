@@ -125,7 +125,7 @@ class ShareCard extends StatelessWidget {
                   ts(26, w: FontWeight.w800, h: 1, c: const Color(0xFF14663F))),
           const Spacer(),
           Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-            Text(L('오늘의 판 #${p.dailyDay}', 'Daily #${p.dailyDay}'),
+            Text(L('오늘의 판 #{0}', 'Daily #{0}', [p.dailyDay]),
                 style: ts(15, w: FontWeight.w800, c: const Color(0xFF14663F))),
             Text('${d.year}.${d.month}.${d.day}',
                 style: ts(12, w: FontWeight.w400, c: const Color(0xFF2B7A55))),
@@ -159,7 +159,7 @@ class ShareCard extends StatelessWidget {
                         .copyWith(letterSpacing: -1)),
               ),
               if (p.dailyStreak >= 2)
-                Text(L('${p.dailyStreak}일 연속', '${p.dailyStreak}-day streak'),
+                Text(L('{0}일 연속', '{0}-day streak', [p.dailyStreak]),
                     style: ts(14, c: const Color(0xFF14663F))),
             ]),
           ),
@@ -335,10 +335,10 @@ class _RankPanelState extends State<RankPanel> {
               style: ts(15, w: FontWeight.w800, c: _fg)),
           const Spacer(),
           if (b?.mine != null)
-            Text(L('${b!.total}명 중 ${b.mine}등', '#${b.mine} of ${b.total}'),
+            Text(L('{0}명 중 {1}등', '#{1} of {0}', [b!.total, b.mine!]),
                 style: ts(14, w: FontWeight.w800, c: C.gold))
           else if (b != null)
-            Text(L('${b.total}명 참여', '${b.total} players'),
+            Text(L('{0}명 참여', 'Players: {0}', [b.total]),
                 style: ts(13, w: FontWeight.w400, c: _soft)),
         ]),
         const SizedBox(height: 10),
@@ -477,10 +477,10 @@ class DailyCard extends StatelessWidget {
     final done = c.dailyDone;
     final streak = p.streakOn(c.today);
     final sub = done
-        ? L('${p.dailyScore}점', '${p.dailyScore} pts')
+        ? L('{0}점', '{0} pts', [p.dailyScore])
         : c.dailyStarted
             ? L('두다 만 판이 있어요', 'Pick up where you left off')
-            : L('모두 같은 판 · 하루 한 번', 'Same board for everyone, once a day');
+            : L('모두 같은 판 · 하루 한 번', 'One shared board a day');
     return Container(
       padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
       decoration: BoxDecoration(
@@ -508,7 +508,7 @@ class DailyCard extends StatelessWidget {
               children: [
                 Row(children: [
                   Flexible(
-                    child: Text(L('오늘의 판 #${c.today}', 'Daily #${c.today}'),
+                    child: Text(L('오늘의 판 #{0}', 'Daily #{0}', [c.today]),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: ts(16, w: FontWeight.w800)),
@@ -612,15 +612,15 @@ class _DailyResultState extends State<_DailyResult> {
                   child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(L('오늘의 판 #${p.dailyDay}', 'Daily #${p.dailyDay}'),
+                        Text(L('오늘의 판 #{0}', 'Daily #{0}', [p.dailyDay]),
                             style: ts(14, c: C.muted)),
                         Text('${p.dailyScore}',
                             style: ts(40, w: FontWeight.w800, h: 1.1)),
                         StarRow(p.dailyStars, size: 24),
                         const SizedBox(height: 2),
                         Text(
-                            L('${p.dailyStreak}일 연속 · 최고 ${p.dailyMaxStreak}일',
-                                '${p.dailyStreak}-day streak · best ${p.dailyMaxStreak}'),
+                            L('{0}일 연속 · 최고 {1}일', '{0}-day streak · best {1}',
+                                [p.dailyStreak, p.dailyMaxStreak]),
                             style: ts(13, w: FontWeight.w400, c: C.muted)),
                       ]),
                 ),
@@ -631,7 +631,7 @@ class _DailyResultState extends State<_DailyResult> {
               RankPanel(
                   day: p.dailyDay, score: p.dailyScore, stars: p.dailyStars),
               const SizedBox(height: 12),
-              Text(L('다음 판까지 $h시간 $m분', 'Next board in ${h}h ${m}m'),
+              Text(L('다음 판까지 {0}시간 {1}분', 'Next board in {0}h {1}m', [h, m]),
                   textAlign: TextAlign.center,
                   style: ts(14, w: FontWeight.w400, c: C.muted)),
               TextButton(

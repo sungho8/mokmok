@@ -91,7 +91,7 @@ class RankService extends ChangeNotifier {
   static NameProblem? checkName(String raw) {
     final n = raw.trim();
     if (n.runes.length < 2 || n.runes.length > 10) return NameProblem.length;
-    if (!RegExp(r'^[0-9A-Za-z가-힣ぁ-んァ-ヶ一-龥 _]+$').hasMatch(n)) {
+    if (!RegExp(r'^[0-9A-Za-z가-힣ぁ-んァ-ヶー々一-龥 _]+$').hasMatch(n)) {
       return NameProblem.letters;
     }
     if (hasBadWord(n)) return NameProblem.word;

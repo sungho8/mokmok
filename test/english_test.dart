@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mokmok/core/lang.dart';
@@ -12,19 +13,21 @@ import 'package:mokmok/services/share_service.dart';
 import 'package:mokmok/services/storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 영어로 켰을 때 한글이 한 글자도 남지 않고, 넘치지도 않는지.
+void main() => checkLang(AppLang.en);
+
+/// [lang]으로 켰을 때 한글이 한 글자도 남지 않고, 넘치지도 않는지.
 /// (돌·스테이지 이름은 처음 쓸 때 언어가 정해지므로 파일을 따로 둔다)
-void main() {
+void checkLang(AppLang lang) {
   final hangul = RegExp('[ㄱ-ㅎㅏ-ㅣ가-힣]');
   setUpAll(() async {
-    Lang.ko = false;
+    Lang.now = lang;
     final f = FontLoader('Pretendard');
     for (final w in ['Regular', 'Bold', 'ExtraBold']) {
       f.addFont(rootBundle.load('assets/fonts/Pretendard-$w.otf'));
     }
     await f.load();
   });
-  tearDownAll(() => Lang.ko = true);
+  tearDownAll(() => Lang.now = AppLang.ko);
 
   test('이름과 설명', () {
     final all = [
@@ -94,10 +97,15 @@ void main() {
       setup(c);
       await t.pumpWidget(MokMokApp(controller: c));
       final seen = <String>{};
+      final cut = <String>{};
       void look() {
         for (final w in t.widgetList<RichText>(find.byType(RichText))) {
           final s = w.text.toPlainText();
           if (hangul.hasMatch(s)) seen.add(s);
+        }
+        for (final p
+            in t.renderObjectList<RenderParagraph>(find.byType(RichText))) {
+          if (p.didExceedMaxLines) cut.add(p.text.toPlainText());
         }
       }
 
@@ -106,6 +114,10 @@ void main() {
         look();
       }
       expect(seen, isEmpty);
+      // 정산의 효과 이름 나열은 길면 줄이게 되어 있다.
+      if (!name.startsWith('settle')) {
+        expect(cut, isEmpty, reason: '잘린 글자');
+      }
       await t.pumpWidget(const SizedBox());
       await t.pump(const Duration(seconds: 3));
     });

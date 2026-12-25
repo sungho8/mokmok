@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mokmok/services/play_log.dart';
 import 'package:mokmok/services/rank_service.dart';
+import 'package:mokmok/ui/theme.dart';
 import 'package:mokmok/ui/widgets/app_info.dart';
 
 class _Plays extends PlayLog {
@@ -31,7 +32,8 @@ void main() {
       RankService.I = RankService();
       PlayLog.I = PlayLog();
     });
-    await t.pumpWidget(const MaterialApp(home: Scaffold(body: AppInfo())));
+    await t.pumpWidget(MaterialApp(
+        theme: buildTheme(), home: const Scaffold(body: AppInfo())));
     expect(find.text('개인정보처리방침'), findsOneWidget);
     await t.tap(find.text('서버 기록 모두 삭제'));
     await t.pump();

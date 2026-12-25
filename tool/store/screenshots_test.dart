@@ -1,7 +1,9 @@
 // App Store 스크린샷을 만든다. 화면이 바뀌면 다시 돌리면 된다.
 // 실행: flutter test tool/store --update-goldens --dart-define=SHOT_LANG=ko
-//       (영어는 en)  → tool/store/out/{언어}/
+//       (영어 en, 일본어 ja + --dart-define=JP_FONT=폴더)  → tool/store/out/{언어}/
 //       올리기 전에 python3 tool/store/flatten.py 로 투명 채널을 뺀다.
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,15 +20,27 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 const _lang = String.fromEnvironment('SHOT_LANG', defaultValue: 'ko');
 
+const _jpFont = String.fromEnvironment('JP_FONT');
+
+String _t(String ko, String en, String ja) =>
+    switch (_lang) { 'ko' => ko, 'ja' => ja, _ => en };
+
 /// 아이폰 6.9인치와 6.3인치 (논리 크기 × 3).
 const _sizes = {'6.9': Size(440, 956), '6.3': Size(402, 874)};
 
 void main() {
-  Lang.ko = _lang == 'ko'; // 아래 제목이 바로 정해지므로 맨 먼저
+  Lang.now =
+      AppLang.all.firstWhere((l) => l.code == _lang); // 아래 제목이 바로 정해지므로 맨 먼저
   setUpAll(() async {
     final f = FontLoader('Pretendard');
     for (final w in ['Regular', 'Bold', 'ExtraBold']) {
-      f.addFont(rootBundle.load('assets/fonts/Pretendard-$w.otf'));
+      // 앱의 Pretendard에는 한자가 거의 없다. 폰에서는 시스템 글꼴이 채우지만
+      // 여기서는 Pretendard JP(Regular·Bold·ExtraBold.otf)를 둔 폴더를 알려 줘야 한다.
+      f.addFont(_jpFont.isEmpty
+          ? rootBundle.load('assets/fonts/Pretendard-$w.otf')
+          : File('$_jpFont/$w.otf')
+              .readAsBytes()
+              .then((b) => ByteData.sublistView(b)));
     }
     await f.load();
     await (FontLoader('MaterialIcons')
@@ -53,19 +67,21 @@ void main() {
   final shots = <(String, String, int, void Function(GameController))>[
     (
       '1_game',
-      L('돌을 이어\n점수를 터뜨리세요', 'Line up stones.\nBlow up the score.'),
+      _t('돌을 이어\n점수를 터뜨리세요', 'Line up stones.\nBlow up the score.',
+          '石をつないで\nスコアを爆発させよう'),
       900,
       board
     ),
     (
       '2_settle',
-      L('마지막에 몰아치는\n짜릿한 정산', 'One big finish\nevery game'),
+      _t('마지막에 몰아치는\n짜릿한 정산', 'One big finish\nevery game', '最後に押し寄せる\n爽快な精算'),
       9000,
       (c) => c.demoSettlement(fail: false)
     ),
     (
       '3_relic',
-      L('유물 50종으로\n매번 다른 빌드', '50 relics.\nA new build every time.'),
+      _t('유물 50종으로\n매번 다른 빌드', '50 relics.\nA new build every time.',
+          'レリック50種\n毎回ちがう展開'),
       900,
       (c) {
         board(c);
@@ -76,7 +92,7 @@ void main() {
     ),
     (
       '4_map',
-      L('50개 스테이지,\n10곳의 지역', '50 stages\nacross 10 lands'),
+      _t('50개 스테이지,\n10곳의 지역', '50 stages\nacross 10 lands', '50ステージ\n10の地域'),
       900,
       (c) {
         c.progress.maxCleared = c.mapSeen = 22;
@@ -87,7 +103,7 @@ void main() {
     ),
     (
       '5_collection',
-      L('돌 65종을\n모두 모아 보세요', 'Collect\nall 65 stones'),
+      _t('돌 65종을\n모두 모아 보세요', 'Collect\nall 65 stones', '石65種を\n集めよう'),
       900,
       (c) {
         c.progress.runsFinished = 9;
