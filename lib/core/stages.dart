@@ -51,8 +51,8 @@ extension StageRuleText on StageRule {
 
   String desc(StageDef d) => switch (this) {
         StageRule.gravity => L('돌이 아래로 떨어져요', 'Stones fall to the bottom'),
-        StageRule.moss => L('${d.mossEvery}턴마다 잠긴 칸이 옆으로 번져요',
-            'Locked cells spread every ${d.mossEvery} turns'),
+        StageRule.moss => L('{0}턴마다 잠긴 칸이 옆으로 번져요',
+            'Locked cells spread every {0} turns', [d.mossEvery]),
         StageRule.wrap =>
           L('왼쪽 끝과 오른쪽 끝이 이어져요', 'The left and right edges connect'),
         StageRule.renju => L('한 수로 3목 두 줄을 동시에 만들 수 없어요',
@@ -61,14 +61,16 @@ extension StageRuleText on StageRule {
             'Rows through gold score ×2. So do rival rows'),
         StageRule.copycat => L('라이벌이 내가 둔 곳의 정반대 칸에 둬요',
             'The rival plays on the cell opposite yours'),
-        StageRule.tide => L('${d.eventEvery}턴마다 모든 돌이 오른쪽으로 한 칸 밀려요',
-            'Every ${d.eventEvery} turns all stones drift one cell right'),
+        StageRule.tide => L('{0}턴마다 모든 돌이 오른쪽으로 한 칸 밀려요',
+            'Every {0} turns all stones drift one cell right', [d.eventEvery]),
         StageRule.wrapY =>
           L('맨 위와 맨 아래가 이어져요', 'The top and bottom edges connect'),
-        StageRule.melt => L('${d.eventEvery}턴마다 얼음이 하나씩 녹아 빈칸이 돼요',
-            'Every ${d.eventEvery} turns one ice cell melts open'),
-        StageRule.raid => L('${d.eventEvery}턴마다 내 기본돌 하나를 빼앗겨요. 특수 돌은 안전해요',
-            'Every ${d.eventEvery} turns you lose a Basic stone. Specials are safe'),
+        StageRule.melt => L('{0}턴마다 얼음이 하나씩 녹아 빈칸이 돼요',
+            'Every {0} turns one ice cell melts open', [d.eventEvery]),
+        StageRule.raid => L(
+            '{0}턴마다 내 기본돌 하나를 빼앗겨요. 특수 돌은 안전해요',
+            'Every {0} turns you lose a Basic stone. Specials are safe',
+            [d.eventEvery]),
       };
 }
 
@@ -129,20 +131,20 @@ class StageDef {
 
   String get boardLabel {
     final b = build();
-    return L('${b.width}×${b.height} · ${b.playableCount}칸',
-        '${b.width}×${b.height} · ${b.playableCount} cells');
+    return L('{0}×{1} · {2}칸', '{0}×{1} · {2} cells',
+        [b.width, b.height, b.playableCount]);
   }
 
   String get strengthLabel => switch (strength) {
         RivalStrength.weak => L('약함', 'Easy'),
         RivalStrength.normal => L('보통', 'Normal'),
-        RivalStrength.strong => L('강함', 'Strong'),
+        RivalStrength.strong => L('강함', 'Hard'),
       };
 
   /// 규칙·상점 차이를 한 줄로 (없으면 빈 문자열).
   String get featureLabel => [
         for (final r in rules) r.label,
-        if (shopSize < 3) L('상점 $shopSize칸', 'Shop: $shopSize'),
+        if (shopSize < 3) L('상점 {0}칸', 'Shop: {0}', [shopSize]),
         if (rerolls == 0) L('리롤 없음', 'No Rerolls'),
       ].join(' · ');
 }
@@ -711,17 +713,16 @@ List<StageNote> stageNotes(StageDef d) {
   final notes = <StageNote>[];
   if (d.rivalPerTurn > 1) {
     notes.add(StageNote(
-        L('라이벌이 한 턴에 ${d.rivalPerTurn}번',
-            'Rival plays ${d.rivalPerTurn}× per turn'),
-        L('대신 라이벌 줄 감점은 ×${d.rivalScale}만 받아요',
-            'In return, rival rows only cost ×${d.rivalScale}'),
+        L('라이벌이 한 턴에 {0}번', 'Rival plays {0}× per turn', [d.rivalPerTurn]),
+        L('대신 라이벌 줄 감점은 ×{0}만 받아요', 'In return, rival rows only cost ×{0}',
+            [d.rivalScale]),
         isNew: !before.any((s) => s.rivalPerTurn >= d.rivalPerTurn)));
   }
   if (d.pointScale > 1) {
     notes.add(StageNote(
-        L('판 배율 ×${d.pointScale}', 'Board bonus ×${d.pointScale}'),
-        L('이 판의 모든 점수가 ${d.pointScale}배예요',
-            'Every score on this board is ×${d.pointScale}'),
+        L('판 배율 ×{0}', 'Board bonus ×{0}', [d.pointScale]),
+        L('이 판의 모든 점수가 {0}배예요', 'Every score on this board is ×{0}',
+            [d.pointScale]),
         isNew: !before.any((s) => s.pointScale >= d.pointScale)));
   }
   if (d.strength == RivalStrength.strong) {
@@ -734,10 +735,8 @@ List<StageNote> stageNotes(StageDef d) {
         StageNote(r.label, r.desc(d), isNew: !before.any((s) => s.has(r))));
   }
   if (d.shopSize < 3) {
-    notes.add(StageNote(
-        L('좁은 상점', 'Tiny Shop'),
-        L('상점에 돌이 ${d.shopSize}개만 나와요',
-            'Only ${d.shopSize} stones in the shop'),
+    notes.add(StageNote(L('좁은 상점', 'Tiny Shop'),
+        L('상점에 돌이 {0}개만 나와요', 'Only {0} stones in the shop', [d.shopSize]),
         isNew: !before.any((s) => s.shopSize < 3)));
   }
   if (d.rerolls == 0) {

@@ -67,8 +67,7 @@ class _Step {
 
   String get head => switch (kind) {
         _Kind.mine => line!.lengthLabel,
-        _Kind.rival =>
-          L('라이벌 ${line!.lengthLabel}', 'Rival ${line!.lengthLabel}'),
+        _Kind.rival => L('라이벌 {0}', 'Rival {0}', [line!.lengthLabel]),
         _Kind.bonus => L('보너스', 'Bonus'),
       };
 
@@ -544,7 +543,7 @@ class _SettlementScreenState extends State<SettlementScreen>
       items.add(('×${p.value} ${p.label}', 2));
     }
     if (l.scale > 1)
-      items.add((L('×${l.scale} 판 배율', '×${l.scale} Board bonus'), 2));
+      items.add((L('×{0} 판 배율', '×{0} Board bonus', [l.scale]), 2));
     return items;
   }
 
@@ -637,8 +636,8 @@ class _SettlementScreenState extends State<SettlementScreen>
                   child: Text(
                       widget.c.isDaily
                           ? L('오늘의 판 · 정산', 'Daily · Scoring')
-                          : L('스테이지 ${s.def.number} · 정산',
-                              'Stage ${s.def.number} · Scoring'),
+                          : L('스테이지 {0} · 정산', 'Stage {0} · Scoring',
+                              [s.def.number]),
                       style: ts(13, w: FontWeight.w400, c: _D.muted)),
                 ),
                 for (final rl in relics) ...[
@@ -814,7 +813,7 @@ class _SettlementScreenState extends State<SettlementScreen>
                           ),
                         ),
                         TextSpan(
-                            text: L('  / 목표 $target', '  / $target'),
+                            text: L('  / 목표 {0}', '  / {0}', [target]),
                             style: ts(18, w: FontWeight.w700, c: _D.faint)),
                       ]),
                     ),
@@ -952,7 +951,7 @@ class _SettlementScreenState extends State<SettlementScreen>
             ] else
               const Spacer(),
             if (sec == _Kind.mine && combo >= 2)
-              Text(L('콤보 $combo', 'Combo $combo'),
+              Text(L('콤보 {0}', 'Combo {0}', [combo]),
                   style: ts(12, w: FontWeight.w800, c: _gold)),
           ]),
           Expanded(
@@ -987,7 +986,7 @@ class _SettlementScreenState extends State<SettlementScreen>
                 h: 1,
                 c: rival ? C.rival : const Color(0xFFE2E8F0))),
         const SizedBox(width: 10),
-        Text(L('$_sectionLines줄', '$_sectionLines lines'),
+        Text(L('{0}줄', 'Rows: {0}', [_sectionLines]),
             style: ts(15, w: FontWeight.w400, c: _D.muted)),
       ]),
     );
@@ -1284,7 +1283,7 @@ class _SettlementScreenState extends State<SettlementScreen>
       colors: const [Color(0xFF3A2C0B), Color(0xFF12100A), Color(0xFF0A0C14)],
       edge: const Color(0xFF5B4614),
       children: [
-        Text(L('스테이지 ${s.def.number} 클리어', 'Stage ${s.def.number} clear'),
+        Text(L('스테이지 {0} 클리어', 'Stage {0} clear', [s.def.number]),
             textAlign: TextAlign.center,
             style: ts(14, w: FontWeight.w700, c: const Color(0xFFFCD34D))),
         const SizedBox(height: 10),
@@ -1316,7 +1315,7 @@ class _SettlementScreenState extends State<SettlementScreen>
         ),
         if (toThree > 0) ...[
           const SizedBox(height: 4),
-          Text(L('★★★까지 $toThree점', '$toThree to ★★★'),
+          Text(L('★★★까지 {0}점', '{0} to ★★★', [toThree]),
               textAlign: TextAlign.center,
               style: ts(14, w: FontWeight.w800, c: const Color(0xFF6EE7B7))),
         ],
@@ -1346,7 +1345,7 @@ class _SettlementScreenState extends State<SettlementScreen>
         Text(
             c.mode == PlayMode.practice
                 ? L('오늘의 판 연습 · 기록되지 않아요', 'Daily practice · not recorded')
-                : L('오늘의 판 #${c.puzzle!.day}', 'Daily #${c.puzzle!.day}'),
+                : L('오늘의 판 #{0}', 'Daily #{0}', [c.puzzle!.day]),
             textAlign: TextAlign.center,
             style: ts(14, w: FontWeight.w700, c: const Color(0xFF6EE7B7))),
         const SizedBox(height: 10),
@@ -1413,7 +1412,7 @@ class _SettlementScreenState extends State<SettlementScreen>
       colors: const [Color(0xFF3B1A0E), Color(0xFF140C0A), Color(0xFF0A0C14)],
       edge: const Color(0xFF4A2A17),
       children: [
-        Text(L('스테이지 ${s.def.number}', 'Stage ${s.def.number}'),
+        Text(L('스테이지 {0}', 'Stage {0}', [s.def.number]),
             textAlign: TextAlign.center,
             style: ts(14, w: FontWeight.w700, c: const Color(0xFFFDBA74))),
         const SizedBox(height: 6),
@@ -1494,10 +1493,10 @@ class _SettlementScreenState extends State<SettlementScreen>
         ),
         const SizedBox(height: 6),
         Row(children: [
-          Text(L('${r.total} 내 점수', 'Mine ${r.total}'),
+          Text(L('{0} 내 점수', 'Mine {0}', [r.total]),
               style: ts(13, w: FontWeight.w400, c: _D.muted)),
           const Spacer(),
-          Text(L('목표 $target', 'Goal $target'),
+          Text(L('목표 {0}', 'Goal {0}', [target]),
               style: ts(13, w: FontWeight.w400, c: _D.muted)),
         ]),
         if (worst != null &&
@@ -1516,8 +1515,8 @@ class _SettlementScreenState extends State<SettlementScreen>
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
-                  L('가장 크게 깎은 라이벌 ${worst.lengthLabel}',
-                          'Biggest hit: rival ${worst.lengthLabel}') +
+                  L('가장 크게 깎은 라이벌 {0}', 'Biggest hit: rival {0}',
+                          [worst.lengthLabel]) +
                       (worst.total >= short
                           ? L('\n이것만 막았어도 통과',
                               '\nBlocking it would have cleared')
@@ -1546,15 +1545,15 @@ class _SettlementScreenState extends State<SettlementScreen>
     final c = widget.c;
     if (c.rankedUp) {
       final rank = c.progress.rank;
-      return L('${rankLabel(rank + 1)} → ${rankLabel(rank)} 승급! 목표 점수가 올라가요',
-          '${rankLabel(rank + 1)} → ${rankLabel(rank)}! Goals are higher now');
+      return L('{0} → {1} 승급! 목표 점수가 올라가요', '{0} → {1}! Goals are higher now',
+          [rankLabel(rank + 1), rankLabel(rank)]);
     }
     if (c.stageUnlocked)
-      return L('스테이지 ${c.stage!.def.number + 1}이 열렸어요',
-          'Stage ${c.stage!.def.number + 1} unlocked');
+      return L(
+          '스테이지 {0}이 열렸어요', 'Stage {0} unlocked', [c.stage!.def.number + 1]);
     if (c.lastPassed && c.lastStars > c.starsBefore) {
-      return L('별 기록 갱신! ${c.starsBefore}개 → ${c.lastStars}개',
-          'New star record! ${c.starsBefore} → ${c.lastStars}');
+      return L('별 기록 갱신! {0}개 → {1}개', 'New star record! {0} → {1}',
+          [c.starsBefore, c.lastStars]);
     }
     return null;
   }
@@ -1604,7 +1603,7 @@ class _SettlementScreenState extends State<SettlementScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(L('새 돌 ${kinds.length}종 해금!', '${kinds.length} new stones!'),
+              Text(L('새 돌 {0}종 해금!', '{0} new stones!', [kinds.length]),
                   style:
                       ts(14, w: FontWeight.w800, c: const Color(0xFF6EE7B7))),
               const SizedBox(height: 2),
@@ -1626,15 +1625,14 @@ class _SettlementScreenState extends State<SettlementScreen>
     return [
       if (c.hasNextStage)
         BigButton(
-            label: L('스테이지 ${s.def.number + 1} 도전',
-                'Play stage ${s.def.number + 1}'),
+            label: L('스테이지 {0} 도전', 'Play stage {0}', [s.def.number + 1]),
             icon: Icons.arrow_forward_rounded,
             onTap: c.nextStage)
       else
         BigButton(
             label: c.rankedUp
-                ? L('${rankLabel(c.progress.rank)}로 다시 도전',
-                    'Play again at ${rankLabel(c.progress.rank)}')
+                ? L('{0}로 다시 도전', 'Play again at {0}',
+                    [rankLabel(c.progress.rank)])
                 : L('바로 다시 하기', 'Try again'),
             icon: Icons.replay_rounded,
             onTap: c.retry),
@@ -1711,19 +1709,19 @@ class _SettlementScreenState extends State<SettlementScreen>
           color: Colors.white.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(14)),
       child: Column(children: [
-        row(L('내 줄 ${r.mine.length}개', 'My rows: ${r.mine.length}'),
-            '+$lineSum', C.primary, Colors.white),
+        row(L('내 줄 {0}개', 'My rows: {0}', [r.mine.length]), '+$lineSum',
+            C.primary, Colors.white),
         const SizedBox(height: 6),
         if (r.bonuses.isNotEmpty) ...[
           row(
-              L('보너스 · $bonusNames', 'Bonus · $bonusNames'),
+              L('보너스 · {0}', 'Bonus · {0}', [bonusNames]),
               r.bonusTotal < 0 ? '−${-r.bonusTotal}' : '+${r.bonusTotal}',
               _gold,
               const Color(0xFFFDE68A)),
           const SizedBox(height: 6),
         ],
         if (r.rival.isNotEmpty) ...[
-          row(L('라이벌 줄 ${r.rival.length}개 감점', 'Rival rows: ${r.rival.length}'),
+          row(L('라이벌 줄 {0}개 감점', 'Rival rows: {0}', [r.rival.length]),
               '−${r.rivalTotal}', C.rival, const Color(0xFFFDBA74)),
           const SizedBox(height: 6),
         ],
