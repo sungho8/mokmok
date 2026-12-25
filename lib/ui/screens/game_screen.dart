@@ -319,8 +319,8 @@ class _GameScreenState extends State<GameScreen> {
                     lines.isEmpty
                         ? L('아직 줄 없음', 'No row yet')
                         : lines
-                            .map((l) => L('${l.line.length}목 ${l.total}점',
-                                '${l.line.length}-row ${l.total}'))
+                            .map((l) => L('{0}목 {1}점', '{0}-row {1}',
+                                [l.line.length, l.total]))
                             .join(' · '),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
@@ -403,9 +403,8 @@ class _GameScreenState extends State<GameScreen> {
               children: [
                 Text(
                     c.isDaily
-                        ? L('오늘의 판 #${c.puzzle!.day}',
-                            'Daily #${c.puzzle!.day}')
-                        : L('스테이지 ${s.def.number}', 'Stage ${s.def.number}'),
+                        ? L('오늘의 판 #{0}', 'Daily #{0}', [c.puzzle!.day])
+                        : L('스테이지 {0}', 'Stage {0}', [s.def.number]),
                     style: ts(17, w: FontWeight.w800)),
                 const SizedBox(height: 3),
                 Row(
@@ -428,15 +427,16 @@ class _GameScreenState extends State<GameScreen> {
                     Flexible(
                       child: Text(
                           [
-                            if (!relicsDone) L('유물까지 $left수', 'Relic in $left'),
+                            if (!relicsDone)
+                              L('유물까지 {0}수', 'Relic in {0}', [left]),
                             // 특징이 있는 판은 자리가 좁아 남은 칸 대신 특징을.
                             s.def.featureLabel.isNotEmpty
                                 ? s.def.rules.length > 2
-                                    ? L('규칙 ${s.def.rules.length}개',
-                                        '${s.def.rules.length} rules')
+                                    ? L('규칙 {0}개', '{0} rules',
+                                        [s.def.rules.length])
                                     : s.def.featureLabel
-                                : L('남은 칸 ${c.remainingCells}',
-                                    '${c.remainingCells} cells left'),
+                                : L('남은 칸 {0}', 'Cells left {0}',
+                                    [c.remainingCells]),
                           ].join(' · '),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -514,8 +514,8 @@ class _GameScreenState extends State<GameScreen> {
                     TextSpan(text: d.name, style: ts(15, w: FontWeight.w800)),
                     TextSpan(
                         text: s.inMultiPlacement
-                            ? L('  ${s.pending}개 더 두기',
-                                '  ${s.pending} more to place')
+                            ? L('  {0}개 더 두기', '  {0} more to place',
+                                [s.pending])
                             : '  ${C.tierName(d.tier)}',
                         style: ts(12,
                             c: s.inMultiPlacement
@@ -681,7 +681,7 @@ class _GameScreenState extends State<GameScreen> {
                 Text(
                     s.def.rerolls == 0
                         ? L('이 스테이지는 없음', 'None on this stage')
-                        : L('${s.rerollsLeft}회 남음', '${s.rerollsLeft} left'),
+                        : L('{0}회 남음', '{0} left', [s.rerollsLeft]),
                     style: ts(12, w: FontWeight.w400, c: C.muted)),
               ],
             ),
@@ -808,7 +808,7 @@ class _RivalBanner extends StatelessWidget {
               resting
                   ? L('라이벌 휴식', 'Rival rests')
                   : count > 1
-                      ? L('라이벌 차례 ×$count', 'Rival turn ×$count')
+                      ? L('라이벌 차례 ×{0}', 'Rival turn ×{0}', [count])
                       : L('라이벌 차례', 'Rival turn'),
               style: ts(22, w: FontWeight.w800, c: Colors.white)),
         ),
@@ -899,7 +899,7 @@ class _RelicToast extends StatelessWidget {
           child: Row(mainAxisSize: MainAxisSize.min, children: [
             RelicIcon(relic, size: 28),
             const SizedBox(width: 8),
-            Text(L('${d.name} 획득', 'Got ${d.name}'),
+            Text(L('{0} 획득', 'Got {0}', [d.name]),
                 style: ts(14, c: Colors.white)),
           ]),
         ),
@@ -974,7 +974,7 @@ class _ScoreBarState extends State<_ScoreBar> {
                         c: _gain > 0 ? const Color(0xFFD97706) : C.rivalInk)),
               ),
             const Spacer(),
-            Text(L('목표 ${widget.target}', 'Goal ${widget.target}'),
+            Text(L('목표 {0}', 'Goal {0}', [widget.target]),
                 style: ts(13, w: FontWeight.w700, c: C.muted)),
           ],
         ),

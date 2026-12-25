@@ -134,7 +134,9 @@
   - **2026-12-24에 켬.** Firestore `(default)`는 서울(asia-northeast3, 위치는 못 바꿈), 익명 로그인 켜짐. 웹 배포는 `tool/deploy_web.sh`(키를 Firebase에서 읽어 넣어 빌드·배포). 규칙을 고치면 `firebase deploy --only firestore:rules`.
   - 이상한 닉네임·점수는 콘솔에서 `daily/{회차}/scores`의 문서를 지운다.
 - **공유**(`services/share_service.dart`): 결과 그림 + 글. 주소는 `kPlayUrl`.
-- **글자**: 화면 문구는 전부 `L('한국어', 'English')`(`core/lang.dart`), 기기 언어로 정함. `english_test.dart`가 한글이 남았는지 검사.
+- **글자**: 화면 문구는 전부 `L('한국어', 'English')`(`core/lang.dart`). 값은 `$` 대신 자리로 넣는다: `L('{0}판 뒤', 'In {0}', [left])`. 기기에 설정된 언어를 앞에서부터 보고 정함(없으면 영어). `english_test.dart`·`japanese_test.dart`가 한글이 남았거나 글자가 잘리는지, `l10n_test.dart`가 자리와 빠진 번역을 검사.
+  - 언어 추가: (한국어·영어·일본어 있음) `dart run tool/l10n.dart zh` → 생긴 `core/l10n/zh.dart`를 채우고 `AppLang.all`에 넣는다. 자세한 순서는 `lang.dart` 위쪽 주석. 문구를 새로 쓰면 일본어도 채워야 테스트가 통과한다 (`dart run tool/l10n.dart ja`가 빈칸을 더해 준다). 한국어 문구가 번역표의 열쇠라서 **한국어를 고치면 그 번역도 다시 채워야 한다.**
+  - Pretendard 파일은 용량을 줄인 것이라 일본어·한자·악센트 글자(é, ñ 등)가 없다. 그 언어들은 기기 글꼴로 나온다.
 - **목목이**: `widgets/mok_character.dart`의 `MokPainter`/`MokBuddy`(머리띠 색 = 급수, 표정 여러 개). 라이벌·보스도 같은 그림에 색만 다름.
 - 폭탄이 없앤 칸은 바로 다음 라이벌 차례에 되찾지 못함(`guarded`, 방패 표시). 정산은 최대 15초 안쪽(작은 줄은 빠르게, 큰 줄 3개만 크게).
 - 화면 그림: `flutter test tool/preview --update-goldens` → `tool/preview/out/` (저장소에 안 올림).

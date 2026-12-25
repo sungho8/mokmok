@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'game_controller.dart';
 import 'core/lang.dart';
@@ -16,8 +17,8 @@ import 'ui/widgets/common.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  Lang.ko =
-      WidgetsBinding.instance.platformDispatcher.locale.languageCode == 'ko';
+  Lang.now = Lang.pick(WidgetsBinding.instance.platformDispatcher.locales
+      .map((l) => l.languageCode));
   final progress = await Progress.load();
   await RankService.I.load();
   // 효과음은 백그라운드로 불러옴 (기다리지 않음).
@@ -34,6 +35,10 @@ class MokMokApp extends StatelessWidget {
     return MaterialApp(
       title: L('목목', 'MokMok'),
       debugShowCheckedModeBanner: false,
+      // 입력칸 메뉴(붙여넣기 등)와 한자 글꼴 모양도 같은 언어로.
+      locale: Locale(Lang.now.code),
+      supportedLocales: [for (final l in AppLang.all) Locale(l.code)],
+      localizationsDelegates: GlobalMaterialLocalizations.delegates,
       theme: buildTheme(),
       home: Scaffold(
         body: ListenableBuilder(

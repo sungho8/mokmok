@@ -132,8 +132,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     Fx.I.buzz(Buzz.light);
     _toastTimer?.cancel();
     final eul = const {2, 4, 5, 9}.contains(i % 10) ? '를' : '을';
-    setState(
-        () => _toast = L('스테이지 $i$eul 깨면 열려요', 'Clear stage $i to unlock'));
+    setState(() => _toast =
+        L('스테이지 {0}{1} 깨면 열려요', 'Clear stage {0} to unlock', [i, eul]));
     _toastTimer = Timer(const Duration(milliseconds: 1800), () {
       if (mounted) setState(() => _toast = null);
     });
@@ -377,12 +377,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       child: Semantics(
         key: ValueKey('stage-${def.number}'),
         button: true,
-        label: L('스테이지 ${def.number} ${def.name}',
-                'Stage ${def.number} ${def.name}') +
+        label: L('스테이지 {0} {1}', 'Stage {0} {1}', [def.number, def.name]) +
             (!open
                 ? L(', 잠김', ', locked')
                 : cleared
-                    ? L(', 별 $stars개', ', $stars stars')
+                    ? L(', 별 {0}개', ', stars: {0}', [stars])
                     : ''),
         excludeSemantics: true,
         onTap: () => _tapStage(i),
@@ -682,7 +681,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: ts(18, w: FontWeight.w800, c: Colors.white)),
-                    Text(L('목표 $target점', 'Goal $target'),
+                    Text(L('목표 {0}점', 'Goal {0}', [target]),
                         style: ts(12, w: FontWeight.w400, c: C.nightText)),
                   ],
                 ),

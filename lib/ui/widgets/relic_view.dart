@@ -210,14 +210,10 @@ class _RelicPickerState extends State<RelicPicker> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Row(children: [
-                    Pill(
-                        L('${widget.grade.label} 유물',
-                            '${widget.grade.label} relic'),
-                        bg: gc.withValues(alpha: 0.14),
-                        fg: gc,
-                        size: 12),
+                    Pill(L('{0} 유물', '{0} relic', [widget.grade.label]),
+                        bg: gc.withValues(alpha: 0.14), fg: gc, size: 12),
                     const SizedBox(width: 8),
-                    Text(L('${widget.turn}수 달성', 'Move ${widget.turn}'),
+                    Text(L('{0}수 달성', 'Move {0}', [widget.turn]),
                         style: ts(13, w: FontWeight.w400, c: C.muted)),
                   ]),
                   const SizedBox(height: 8),
