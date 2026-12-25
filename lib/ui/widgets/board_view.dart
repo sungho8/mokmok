@@ -385,7 +385,9 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
                       ),
                     ),
                   // 3) 돌
-                  stonesLayer!,
+                  // key: 연출 층이 끼고 빠져도 돌이 새로 만들어져 다시 떨어지지 않게.
+                  KeyedSubtree(
+                      key: const ValueKey('stones'), child: stonesLayer!),
                   // 4) 반짝이 · 배지 · 터지는 연출
                   Positioned.fill(
                     child: IgnorePointer(
@@ -596,6 +598,7 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
               ),
             ),
           AnimatedScale(
+            key: const ValueKey('stone'),
             scale: focus ? 1.12 : 1.0,
             duration: const Duration(milliseconds: 160),
             curve: Curves.easeOutBack,

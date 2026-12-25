@@ -112,6 +112,21 @@ void main() {
     await t.pumpWidget(const SizedBox());
   });
 
+  testWidgets('연출이 끝나도 내 돌이 다시 떨어지지 않는다', (t) async {
+    final c = await fresh(['MM.'], StoneKind.three);
+    await t.pumpWidget(MokMokApp(controller: c));
+    final move = c.tapCell(2);
+    await t.pump(const Duration(milliseconds: 100));
+    final drop = find.byKey(const ValueKey('drop-2-mine'));
+    final first = t.element(drop);
+    for (var k = 0; k < 30; k++) {
+      await t.pump(const Duration(milliseconds: 100));
+      expect(identical(t.element(drop), first), isTrue, reason: '${k + 2}00ms');
+    }
+    await move;
+    await t.pumpWidget(const SizedBox());
+  });
+
   testWidgets('화면을 누르면 결과를 건너뛰고 바로 라이벌 차례', (t) async {
     final c = await fresh(['MM.'], StoneKind.three);
     await t.pumpWidget(MokMokApp(controller: c));
