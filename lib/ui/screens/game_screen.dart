@@ -39,6 +39,9 @@ class _GameScreenState extends State<GameScreen> {
   double _inspectCell = 0;
   int _inspectFor = -1;
 
+  /// 점수 막대를 누르고 있는 동안 판 위 숫자를 모두 보여 준다.
+  bool _peek = false;
+
   GameController get c => widget.c;
 
   void _openInspect(int i, double boardW) {
@@ -81,6 +84,14 @@ class _GameScreenState extends State<GameScreen> {
             child: _body(boardW),
           ),
         ),
+        // 결과 연출 중에 누르면 바로 라이벌 차례로.
+        if (c.resolving)
+          Positioned.fill(
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapDown: (_) => c.skipResult(),
+            ),
+          ),
         if (_inspect != null) ...[
           Positioned.fill(
             child: GestureDetector(
@@ -139,7 +150,16 @@ class _GameScreenState extends State<GameScreen> {
           const SizedBox(height: 10),
           Padding(
               padding: side,
-              child: _ScoreBar(total: live.total, target: s.target)),
+              child: Listener(
+                behavior: HitTestBehavior.opaque,
+                onPointerDown: (_) => setState(() => _peek = true),
+                onPointerUp: (_) => setState(() => _peek = false),
+                onPointerCancel: (_) => setState(() => _peek = false),
+                child: _ScoreBar(
+                    total: c.heldTotal ?? live.total,
+                    target: s.target,
+                    peeking: _peek),
+              )),
           const SizedBox(height: 12),
           Stack(
             clipBehavior: Clip.none,
@@ -167,18 +187,24 @@ class _GameScreenState extends State<GameScreen> {
                   lastRival: s.lastRival,
                   lastBombed:
                       s.lastMoss.isNotEmpty ? s.lastMoss.first : s.lastBombed,
-                  enabled: !c.busy,
+                  enabled: !c.busy && !c.resolving,
+                  badges: false,
+                  showNumbers: _peek,
+                  fx: c.moveFx,
+                  // 점수 막대의 숫자 자리.
+                  scoreAt: const Offset(20, -54),
                   onTap: c.tapCell,
                   onInspect: (k) => _openInspect(k, boardW - edge * 2),
                   highlight: lit,
                   canTapCell: (k) => c.run!.canPlace(s, k),
-                  hints: hints,
+                  hints: _peek ? const {} : hints,
                   gains: c.effectGains,
                   guarded: {...s.guarded, ...s.board.reserved},
                 ),
               ),
               if (c.busy)
-                Positioned.fill(
+                Positioned(
+                  bottom: -14,
                   child: IgnorePointer(
                     child: _RivalBanner(
                         key: ValueKey('rb${c.rivalTurnId}'),
@@ -765,7 +791,7 @@ class _GameScreenState extends State<GameScreen> {
   }
 }
 
-/// 라이벌 차례가 시작될 때 판 위로 지나가는 띠.
+/// 라이벌 차례가 시작될 때 판 아래 테두리에 뜨는 표시 (내 결과를 가리지 않게).
 class _RivalBanner extends StatelessWidget {
   const _RivalBanner({super.key, required this.count, this.resting = false});
   final int count;
@@ -793,10 +819,10 @@ class _RivalBanner extends StatelessWidget {
       },
       child: Center(
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 26, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
           decoration: BoxDecoration(
             color: C.rivalInk,
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(999),
             boxShadow: const [
               BoxShadow(
                   color: Color(0x59C2410C),
@@ -810,7 +836,7 @@ class _RivalBanner extends StatelessWidget {
                   : count > 1
                       ? L('라이벌 차례 ×{0}', 'Rival turn ×{0}', [count])
                       : L('라이벌 차례', 'Rival turn'),
-              style: ts(22, w: FontWeight.w800, c: Colors.white)),
+              style: ts(15, w: FontWeight.w800, c: Colors.white)),
         ),
       ),
     );
@@ -910,7 +936,9 @@ class _RelicToast extends StatelessWidget {
 
 /// 점수 막대: 지금 예상 점수와 목표, 별 세 칸. 점수가 오르면 숫자가 튀고 '+N'이 떠오른다.
 class _ScoreBar extends StatefulWidget {
-  const _ScoreBar({required this.total, required this.target});
+  const _ScoreBar(
+      {required this.total, required this.target, this.peeking = false});
+  final bool peeking;
   final int total;
   final int target;
 
@@ -976,6 +1004,11 @@ class _ScoreBarState extends State<_ScoreBar> {
             const Spacer(),
             Text(L('목표 {0}', 'Goal {0}', [widget.target]),
                 style: ts(13, w: FontWeight.w700, c: C.muted)),
+            const SizedBox(width: 6),
+            // 누르고 있으면 판 위 숫자가 보인다는 표시.
+            Icon(Icons.visibility_rounded,
+                size: 15,
+                color: widget.peeking ? C.primaryInk : const Color(0xFFC3C9D3)),
           ],
         ),
         const SizedBox(height: 7),
