@@ -143,6 +143,8 @@ void main() {
       expect(RankService.checkName(' a '), NameProblem.length);
       expect(RankService.checkName('열한글자가넘는닉네임이다'), NameProblem.length);
       expect(RankService.checkName('<b>hi'), NameProblem.letters);
+      expect(RankService.checkName('시 1발'), NameProblem.word);
+      expect(RankService.checkName('FuCk_you'), NameProblem.word);
     });
 
     test('키가 없으면 꺼져 있고 아무것도 보내지 않는다', () {
@@ -153,6 +155,7 @@ void main() {
       SharedPreferences.setMockInitialValues({});
       final docs = <String, Map<String, dynamic>>{};
       final calls = <String>[];
+      final reports = <String>[];
       final client = MockClient((r) async {
         calls.add('${r.url.host}${r.url.path}');
         http.Response ok(Object o) => http.Response(jsonEncode(o), 200,
@@ -175,7 +178,20 @@ void main() {
             'expires_in': '3600'
           });
         }
+        if (r.method == 'DELETE') {
+          expect(r.headers['Authorization'], startsWith('Bearer T'));
+          docs.remove(p.split('/').last);
+          return ok({});
+        }
         final q = r.body.isEmpty ? null : jsonDecode(r.body);
+        if (p.endsWith('accounts:delete')) {
+          expect(q['idToken'], startsWith('T'));
+          return ok({});
+        }
+        if (p.endsWith('/reports')) {
+          reports.add(r.url.queryParameters['documentId']!);
+          return ok({});
+        }
         if (p.endsWith(':runQuery')) {
           final l = docs.entries.toList()
             ..sort((a, b) => int.parse(b.value['score']['integerValue'])
@@ -248,6 +264,23 @@ void main() {
       await again.submit(day: 3, name: '나 야', score: 999, stars: 3);
       expect(docs['me']!['score']['integerValue'], '500');
       expect(calls.where((c) => c.endsWith(':signUp')).length, 1);
+
+      // 신고하면 서버에 남고, 이 기기에서는 다시 켜도 숨겨져 있다.
+      await again.report(3, b.top.first);
+      expect(reports, ['3_a_me']);
+      final later = RankService(client: client, apiKey: 'k');
+      await later.load();
+      expect((await later.board(3)).top.map((e) => e.hidden),
+          [true, false, false]);
+
+      // 내 기록 삭제: 내 점수만 사라지고 계정도 잊는다.
+      expect(later.hasAccount, isTrue);
+      await later.deleteMine();
+      expect(docs.keys, ['a', 'b']);
+      expect(calls.last, endsWith('accounts:delete'));
+      final gone = RankService(client: client, apiKey: 'k');
+      await gone.load();
+      expect((gone.name, gone.submittedDay, gone.hasAccount), (null, 0, false));
     });
   });
 }

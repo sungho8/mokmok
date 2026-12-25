@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import '../../services/sfx.dart';
 import '../theme.dart';
 
-/// 모바일 세로 화면 기준. 데스크톱 브라우저에서는 가운데 430px 폭으로.
+/// 모바일 세로 화면 기준. 데스크톱 브라우저에서는 가운데 480px 폭으로 (가장 넓은 아이폰 440까지는 꽉 차게).
 class PhoneFrame extends StatelessWidget {
   const PhoneFrame(
       {super.key, required this.child, this.color = C.bg, this.full = false});
@@ -26,7 +26,7 @@ class PhoneFrame extends StatelessWidget {
         bottom: !full,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 430),
+            constraints: const BoxConstraints(maxWidth: 480),
             child: child,
           ),
         ),
