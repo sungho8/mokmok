@@ -144,12 +144,14 @@ void main() {
     expect(log.records.single.turns, 3);
     c.startStage(0);
     c.beginStage();
+    // 쌍돌이 나오면 한 수에 두 번 눌러서 시간이 더 흐른다.
+    final start = ms;
     await play(c, moves: 2);
     await settle();
     final again = make();
     await again.load();
     expect(again.records.last.end, PlayEnd.open);
-    expect(again.records.last.playMs, 10000);
+    expect(again.records.last.playMs, ms - start);
   });
 
   test('두다 만 오늘의 판을 이으면 같은 기록에 더한다', () async {
