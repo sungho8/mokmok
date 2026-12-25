@@ -5,10 +5,15 @@ import 'package:flutter/material.dart';
 
 import '../../core/board.dart';
 import '../../core/hints.dart';
+import '../../core/move_fx.dart';
+import '../../core/relics.dart';
 import '../../core/scoring.dart';
 import '../../core/stones.dart';
 import '../theme.dart';
+import 'relic_view.dart';
 import 'stone_view.dart';
+
+part 'move_fx_paint.dart';
 
 /// 줄 점수에 따른 연출 단계.
 enum Heat { low, mid, high, epic }
@@ -67,6 +72,9 @@ class BoardView extends StatefulWidget {
     this.dimOthers = false,
     this.hints = const {},
     this.gains = const {},
+    this.showNumbers = false,
+    this.fx,
+    this.scoreAt = Offset.zero,
     this.guarded = const {},
     this.markBlocked = true,
   });
@@ -116,8 +124,18 @@ class BoardView extends StatefulWidget {
   /// 고른 돌을 두면 효과가 나는 칸 (금색 = 바로 점수, 초록 = 자리 조건 맞음).
   final Map<int, CellHint> hints;
 
-  /// 판 위 특수 돌이 지금 효과로 더하는(빼는) 점수. 돌 아래 작은 칩.
+  /// 판 위 특수 돌이 지금 효과로 더하는(빼는) 점수.
+  /// 평소에는 얇은 테두리만, [showNumbers]면 돌 아래 칩으로 숫자까지.
   final Map<int, int> gains;
+
+  /// 돌 효과와 모든 줄의 점수를 숫자로 보여 준다 (점수 막대를 누르는 동안).
+  final bool showNumbers;
+
+  /// 방금 둔 수의 연출. id 가 바뀌면 처음부터 재생한다.
+  final MoveFx? fx;
+
+  /// 얻은 점수가 날아갈 곳 (판 왼쪽 위 기준).
+  final Offset scoreAt;
 
   /// 폭탄이 지키는 칸 (라이벌이 바로 못 두는 자리).
   final Set<int> guarded;
@@ -160,6 +178,7 @@ class _Burst {
 
 class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
   late final AnimationController _loop;
+  late final AnimationController _fx;
   final List<_Burst> _bursts = [];
   Map<String, int> _prev = {};
 
@@ -168,6 +187,7 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
     super.initState();
     _loop = AnimationController(
         vsync: this, duration: const Duration(milliseconds: 2400));
+    _fx = AnimationController(vsync: this, value: 1);
     _prev = {for (final l in widget.lines) _keyOf(l): l.total};
     _syncLoop();
   }
@@ -188,8 +208,19 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
   void didUpdateWidget(covariant BoardView old) {
     super.didUpdateWidget(old);
     final now = {for (final l in widget.lines) _keyOf(l): l.total};
+    final fx = widget.fx;
+    final played = fx != null && fx.id != old.fx?.id;
+    if (played) {
+      _fx.duration = Duration(milliseconds: fx.endAt + _fxTail);
+      _fx.forward(from: 0);
+    } else if (fx == null && old.fx != null) {
+      _fx.value = 1;
+    }
     if (widget.bursts) {
       for (final l in widget.lines) {
+        // 이번 수의 결과는 _MoveOver 가 보여 준다. 폭탄으로 짧아진 라이벌 줄이
+        // 새 줄처럼 터지는 것도 막는다.
+        if (played) continue;
         final k = _keyOf(l);
         final before = _prev[k];
         if (before == null || l.total > before) _spawn(l);
@@ -223,6 +254,7 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
   @override
   void dispose() {
     _loop.dispose();
+    _fx.dispose();
     for (final b in _bursts) {
       b.ctrl.dispose();
     }
@@ -236,19 +268,34 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
     final geo = _Geo(pad, gap, cell);
     final radius = board.width >= 8 ? 5.0 : 8.0;
 
-    // 칸마다 가장 높은 줄 단계.
-    final heatOf = <int, Heat>{};
+    final fx = widget.fx;
+    final fxKeys = {
+      if (fx != null)
+        for (final l in fx.lines) _keyOf(l)
+    };
+    double fxMs() =>
+        fx == null ? 1e9 : _fx.value * (fx.endAt + _fxTail).toDouble();
+
+    // 칸마다 가장 높은 줄 단계. 방금 생긴 줄은 빛이 지나간 칸부터.
+    Map<int, Heat> heats(double ms) {
+      final out = <int, Heat>{};
+      for (final l in widget.lines) {
+        if (!l.line.mine) continue;
+        final h = heatFor(l.plain);
+        final sweep = fxKeys.contains(_keyOf(l)) ? _sweep(ms) : 1.0;
+        for (var k = 0; k < l.line.cells.length; k++) {
+          if (sweep < 1 && sweep * l.line.cells.length <= k) break;
+          final i = l.line.cells[k];
+          final cur = out[i];
+          if (cur == null || h.index > cur.index) out[i] = h;
+        }
+      }
+      return out;
+    }
+
     final rivalCells = <int>{};
     for (final l in widget.lines) {
-      if (!l.line.mine) {
-        rivalCells.addAll(l.line.cells);
-        continue;
-      }
-      final h = heatFor(l.plain);
-      for (final i in l.line.cells) {
-        final cur = heatOf[i];
-        if (cur == null || h.index > cur.index) heatOf[i] = h;
-      }
+      if (!l.line.mine) rivalCells.addAll(l.line.cells);
     }
     final focusCells = widget.focusLine?.line.cells.toSet() ?? const <int>{};
     final dimming = widget.dimOthers && widget.focusLine != null;
@@ -283,64 +330,97 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
     );
 
     return AnimatedBuilder(
-      animation: Listenable.merge([_loop, ..._bursts.map((b) => b.ctrl)]),
+      animation: Listenable.merge([_loop, _fx, ..._bursts.map((b) => b.ctrl)]),
       child: stones,
       builder: (context, stonesLayer) {
         final t = _loop.value;
-        return Container(
-          width: widget.width,
-          decoration: BoxDecoration(
-            color: widget.dark ? BoardDark.board : C.surface,
-            borderRadius: BorderRadius.circular(16),
-            // 테두리는 폭을 줄이지 않도록 그림자로.
-            boxShadow: widget.dark
-                ? const [BoxShadow(color: BoardDark.edge, spreadRadius: 1)]
-                : null,
-          ),
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              // 1) 칸 배경 + 탭
-              grid((i) => _dim(
-                  dimming && !focusCells.contains(i),
-                  _bg(i, cell, radius, heatOf[i], rivalCells.contains(i),
-                      focusCells.contains(i), t))),
-              // 2) 빛줄기
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: _BeamPainter(
-                      board: board,
-                      geo: geo,
-                      lines: widget.lines,
-                      focus: widget.focusLine,
-                      focusProgress: widget.focusProgress,
-                      dimOthers: dimming,
-                      t: t,
+        final ms = fxMs();
+        final heatOf = heats(ms);
+        final playing = fx != null && _fx.isAnimating;
+        final still = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
+        return Transform.translate(
+            offset: playing && !still ? _shake(fx, ms) : Offset.zero,
+            child: Container(
+              width: widget.width,
+              decoration: BoxDecoration(
+                color: widget.dark ? BoardDark.board : C.surface,
+                borderRadius: BorderRadius.circular(16),
+                // 테두리는 폭을 줄이지 않도록 그림자로.
+                boxShadow: widget.dark
+                    ? const [BoxShadow(color: BoardDark.edge, spreadRadius: 1)]
+                    : null,
+              ),
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  // 1) 칸 배경 + 탭
+                  grid((i) => _dim(
+                      dimming && !focusCells.contains(i),
+                      _bg(i, cell, radius, heatOf[i], rivalCells.contains(i),
+                          focusCells.contains(i), t))),
+                  // 2) 빛줄기
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: _BeamPainter(
+                          board: board,
+                          geo: geo,
+                          lines: widget.lines,
+                          focus: widget.focusLine,
+                          focusProgress: widget.focusProgress,
+                          dimOthers: dimming,
+                          fresh: fxKeys,
+                          freshProgress: _sweep(ms),
+                          t: t,
+                        ),
+                      ),
                     ),
                   ),
-                ),
-              ),
-              // 3) 돌
-              stonesLayer!,
-              // 4) 반짝이 · 배지 · 터지는 연출
-              Positioned.fill(
-                child: IgnorePointer(
-                  child: CustomPaint(
-                    painter: _FxPainter(
-                      board: board,
-                      geo: geo,
-                      lines: widget.lines,
-                      bursts: [for (final b in _bursts) (b.line, b.ctrl.value)],
-                      badges: widget.badges,
-                      t: t,
+                  if (playing)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                            painter: _MoveUnder(
+                                board: board, geo: geo, fx: fx, ms: ms)),
+                      ),
+                    ),
+                  // 3) 돌
+                  stonesLayer!,
+                  // 4) 반짝이 · 배지 · 터지는 연출
+                  Positioned.fill(
+                    child: IgnorePointer(
+                      child: CustomPaint(
+                        painter: _FxPainter(
+                          board: board,
+                          geo: geo,
+                          lines: widget.lines,
+                          bursts: [
+                            for (final b in _bursts) (b.line, b.ctrl.value)
+                          ],
+                          badges: widget.badges,
+                          allBadges: widget.showNumbers,
+                          t: t,
+                        ),
+                      ),
                     ),
                   ),
-                ),
+                  // 5) 방금 둔 수의 결과
+                  if (playing)
+                    Positioned.fill(
+                      child: IgnorePointer(
+                        child: CustomPaint(
+                          painter: _MoveOver(
+                              board: board,
+                              geo: geo,
+                              fx: fx,
+                              ms: ms,
+                              scoreAt: widget.scoreAt),
+                        ),
+                      ),
+                    ),
+                ],
               ),
-            ],
-          ),
-        );
+            ));
       },
     );
   }
@@ -504,13 +584,25 @@ class _BoardViewState extends State<BoardView> with TickerProviderStateMixin {
         clipBehavior: Clip.none,
         alignment: Alignment.center,
         children: [
+          if (gain != null && !widget.dark)
+            Container(
+              width: size * 0.96,
+              height: size * 0.96,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                border: Border.all(
+                    color: gain > 0 ? const Color(0xFFF59E0B) : C.rival,
+                    width: 1.5),
+              ),
+            ),
           AnimatedScale(
             scale: focus ? 1.12 : 1.0,
             duration: const Duration(milliseconds: 160),
             curve: Curves.easeOutBack,
-            child: stone,
+            child: _FxStone(
+                anim: _fx, fx: widget.fx, cell: i, size: size, child: stone),
           ),
-          if (gain != null)
+          if (gain != null && widget.showNumbers)
             Positioned(
               bottom: -size * 0.1,
               child: _GainChip(gain: gain, size: size),
@@ -798,7 +890,13 @@ class _BeamPainter extends CustomPainter {
     required this.focusProgress,
     required this.t,
     this.dimOthers = false,
+    this.fresh = const {},
+    this.freshProgress = 1,
   });
+
+  /// 방금 생긴 줄과 그 빛줄기가 뻗은 정도.
+  final Set<String> fresh;
+  final double freshProgress;
 
   final Board board;
   final _Geo geo;
@@ -821,7 +919,7 @@ class _BeamPainter extends CustomPainter {
     for (final l in sorted) {
       final isFocus = focus != null && _keyOf(l) == _keyOf(focus!);
       if (isFocus) continue;
-      _beam(canvas, l, 1, false);
+      _beam(canvas, l, fresh.contains(_keyOf(l)) ? freshProgress : 1, false);
     }
     if (dimOthers) canvas.restore();
     for (final l in sorted) {
@@ -948,6 +1046,14 @@ class _BeamPainter extends CustomPainter {
   bool shouldRepaint(covariant _BeamPainter old) => true;
 }
 
+Path _starPath(Offset c, double r) => Path()
+  ..moveTo(c.dx, c.dy - r)
+  ..quadraticBezierTo(c.dx, c.dy, c.dx + r, c.dy)
+  ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + r)
+  ..quadraticBezierTo(c.dx, c.dy, c.dx - r, c.dy)
+  ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - r)
+  ..close();
+
 /// 돌 위에 올라가는 반짝이 · 점수 배지 · 터지는 연출.
 class _FxPainter extends CustomPainter {
   _FxPainter({
@@ -957,7 +1063,11 @@ class _FxPainter extends CustomPainter {
     required this.bursts,
     required this.badges,
     required this.t,
+    this.allBadges = false,
   });
+
+  /// 낮은 줄과 라이벌 줄까지 모두 배지로.
+  final bool allBadges;
 
   final Board board;
   final _Geo geo;
@@ -970,12 +1080,10 @@ class _FxPainter extends CustomPainter {
   void paint(Canvas canvas, Size size) {
     final s = geo.cell;
     for (final l in lines) {
-      if (!l.line.mine) continue;
       final h = heatFor(l.plain);
-      if (h == Heat.high || h == Heat.epic) {
-        _sparkles(canvas, l, h);
-        if (badges) _badge(canvas, l, h);
-      }
+      final big = l.line.mine && (h == Heat.high || h == Heat.epic);
+      if (big) _sparkles(canvas, l, h);
+      if (allBadges || badges && big) _badge(canvas, l, h);
     }
     for (final (l, p) in bursts) {
       _burst(canvas, l, p, s);
@@ -1005,14 +1113,7 @@ class _FxPainter extends CustomPainter {
   }
 
   void _star(Canvas canvas, Offset c, double r, Color color) {
-    final path = Path()
-      ..moveTo(c.dx, c.dy - r)
-      ..quadraticBezierTo(c.dx, c.dy, c.dx + r, c.dy)
-      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy + r)
-      ..quadraticBezierTo(c.dx, c.dy, c.dx - r, c.dy)
-      ..quadraticBezierTo(c.dx, c.dy, c.dx, c.dy - r)
-      ..close();
-    canvas.drawPath(path, Paint()..color = color);
+    canvas.drawPath(_starPath(c, r), Paint()..color = color);
   }
 
   void _badge(Canvas canvas, LineResult l, Heat h) {
@@ -1023,12 +1124,14 @@ class _FxPainter extends CustomPainter {
     final pos = end + Offset(s * 0.38, -s * 0.38);
     final tp = TextPainter(
       text: TextSpan(
-        text: '${l.total}',
+        text: l.line.mine ? '${l.total}' : '−${l.total}',
         style: TextStyle(
           fontFamily: 'Pretendard',
           fontWeight: FontWeight.w800,
           fontSize: max(10.0, s * 0.3),
-          color: h == Heat.epic ? Colors.white : const Color(0xFF78350F),
+          color: !l.line.mine || h == Heat.epic
+              ? Colors.white
+              : const Color(0xFF78350F),
           fontFeatures: tabular,
         ),
       ),
@@ -1043,7 +1146,9 @@ class _FxPainter extends CustomPainter {
         Rect.fromCenter(center: Offset.zero, width: w, height: ht),
         Radius.circular(ht / 2));
     final fill = Paint();
-    if (h == Heat.epic) {
+    if (!l.line.mine) {
+      fill.color = C.rivalInk;
+    } else if (h == Heat.epic) {
       fill.shader = ui.Gradient.linear(
           Offset(-w / 2, 0),
           Offset(w / 2, 0),
