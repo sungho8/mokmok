@@ -12,6 +12,7 @@ import '../../services/sfx.dart';
 import '../theme.dart';
 import '../widgets/common.dart';
 import '../widgets/daily_views.dart';
+import '../widgets/map_scenery.dart';
 import '../widgets/mok_character.dart';
 import '../widgets/stage_map.dart';
 import 'plays_screen.dart';
@@ -45,6 +46,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   late final AnimationController _cloud =
       AnimationController(vsync: this, duration: const Duration(seconds: 24))
         ..repeat(reverse: true);
+  late final AnimationController _air =
+      AnimationController(vsync: this, duration: const Duration(seconds: 16))
+        ..repeat();
   late final AnimationController _walk = AnimationController(
       vsync: this,
       duration: Duration(milliseconds: 620 * min(3, max(1, _current - _from))));
@@ -53,6 +57,9 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   MapLayout? _map;
   double _view = 0;
   bool _dark = false;
+
+  /// 화면 가운데에 보이는 지역 (떠다니는 꽃잎·눈 등을 고른다).
+  int _zone = 0;
 
   /// 현재 스테이지가 화면 위(-1) / 안(0) / 아래(1).
   int _away = 0;
@@ -96,6 +103,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _walkTimer?.cancel();
     _idle.dispose();
     _cloud.dispose();
+    _air.dispose();
     _walk.dispose();
     _scroll?.dispose();
     super.dispose();
@@ -112,17 +120,30 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
   void _onScroll() {
     final map = _map!;
     final off = _scroll!.offset;
-    // 상태 표시줄이 밤 지역 위에 있으면 흰 글자.
-    final dark = off + 20 < map.zoneBottom(map.zones - 1);
+    // 상태 표시줄이 어두운 지역 위에 있으면 흰 글자.
+    final dark = _isDark(_zoneAt(map, off + 20));
+    final zone = _zoneAt(map, off + _view * 0.45);
     final y = map.node(_current).dy - off;
     final away = y < 70 ? -1 : (y > _view - 180 ? 1 : 0);
-    if (dark != _dark || away != _away) {
+    if (dark != _dark || away != _away || zone != _zone) {
       setState(() {
         _dark = dark;
         _away = away;
+        _zone = zone;
       });
     }
   }
+
+  static int _zoneAt(MapLayout map, double y) {
+    for (var z = map.zones - 1; z > 0; z--) {
+      if (y < map.zoneBottom(z)) return z;
+    }
+    return 0;
+  }
+
+  static ZoneStyle _style(int z) => zoneStyles[z % zoneStyles.length];
+  static bool _isDark(int z) =>
+      const {ZoneKind.night, ZoneKind.lava}.contains(_style(z).kind);
 
   /// 처음 하는 사람은 안내부터 보고 고른 판으로 간다.
   void _afterTutorial(VoidCallback go) =>
@@ -175,6 +196,37 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                 controller: _scroll,
                 physics: const ClampingScrollPhysics(),
                 child: SizedBox(height: _map!.height, child: _world(_map!)),
+              ),
+            ),
+          ),
+          if (!MediaQuery.disableAnimationsOf(context))
+            Positioned.fill(
+              child: IgnorePointer(
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 700),
+                  child: RepaintBoundary(
+                    key: ValueKey(_zone),
+                    child: CustomPaint(
+                        size: Size.infinite,
+                        painter: AmbientPainter(_style(_zone).kind, _air)),
+                  ),
+                ),
+              ),
+            ),
+          // 아래 버튼 뒤로 지나가는 길이 어지럽지 않게 살짝 어둡게.
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 230 + pad.bottom,
+            child: const IgnorePointer(
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x000B1F33), Color(0x660B1F33)]),
+                ),
               ),
             ),
           ),
@@ -271,8 +323,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           child: CustomPaint(
             size: Size(size, size * 0.5),
             painter: CloudPainter(
-                color: Colors.white
-                    .withValues(alpha: z == map.zones - 1 ? 0.16 : 0.6)),
+                color: Colors.white.withValues(alpha: _isDark(z) ? 0.16 : 0.6)),
           ),
         ),
       ),
@@ -288,40 +339,71 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       for (var i = z * n; i < (z + 1) * n && i <= _last; i++)
         c.progress.starsOf(i + 1)
     ].fold(0, (a, b) => a + b);
+    final wood = open ? const Color(0xFFB57B48) : const Color(0xFF9AA3B2);
+    Widget post() => Container(
+        width: 7,
+        height: 16,
+        decoration: BoxDecoration(
+            color: wood,
+            borderRadius:
+                const BorderRadius.vertical(bottom: Radius.circular(3))));
     return Positioned(
-      left: (map.roadX(map.gateY(z)) - 100).clamp(0.0, map.width - 200),
-      width: 200,
-      top: map.gateY(z) - 22,
+      left: (map.roadX(map.gateY(z)) - 110).clamp(0.0, map.width - 220),
+      width: 220,
+      top: map.gateY(z) - 26,
       child: Center(
-        child: Container(
-          height: 38,
-          padding: const EdgeInsets.symmetric(horizontal: 14),
-          decoration: BoxDecoration(
-            color: open ? const Color(0xFFFFF8E7) : const Color(0xFFE5E7EB),
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: [
-              BoxShadow(
-                  color:
-                      open ? const Color(0xFFD9B678) : const Color(0xFFB6BCC8),
-                  offset: const Offset(0, 4))
-            ],
+        child: Stack(alignment: Alignment.topCenter, children: [
+          Padding(
+            padding: const EdgeInsets.only(top: 38),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              post(),
+              const SizedBox(width: 62),
+              post(),
+            ]),
           ),
-          child: Row(mainAxisSize: MainAxisSize.min, children: [
-            if (!open) ...[
-              const Icon(Icons.lock_rounded, size: 14, color: C.muted),
-              const SizedBox(width: 6),
-            ],
-            Text(s.name,
-                style: ts(14,
-                    w: FontWeight.w800,
-                    c: open ? const Color(0xFF5B3A1A) : C.muted)),
-            if (open) ...[
-              const SizedBox(width: 10),
-              const Icon(Icons.star_rounded, size: 15, color: C.gold),
-              Text('$got/${n * 3}', style: ts(13, c: const Color(0xFF8A6231))),
-            ],
-          ]),
-        ),
+          Container(
+            height: 40,
+            padding: const EdgeInsets.fromLTRB(8, 0, 14, 0),
+            decoration: BoxDecoration(
+              color: open ? const Color(0xFFFFF8E7) : const Color(0xFFE5E7EB),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: wood, width: 2.5),
+              boxShadow: const [
+                BoxShadow(color: Color(0x290B2B3A), offset: Offset(0, 4))
+              ],
+            ),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Container(
+                width: 22,
+                height: 22,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                    color: open ? s.hill : const Color(0xFFCBD2DC),
+                    shape: BoxShape.circle),
+                child: open
+                    ? Text('${z + 1}',
+                        style: ts(12,
+                            w: FontWeight.w800,
+                            h: 1,
+                            c: _isDark(z)
+                                ? Colors.white
+                                : const Color(0xFF3B2A16)))
+                    : const Icon(Icons.lock_rounded, size: 13, color: C.muted),
+              ),
+              const SizedBox(width: 7),
+              Text(s.name,
+                  style: ts(14,
+                      w: FontWeight.w800,
+                      c: open ? const Color(0xFF5B3A1A) : C.muted)),
+              if (open) ...[
+                const SizedBox(width: 8),
+                const Icon(Icons.star_rounded, size: 15, color: C.gold),
+                Text('$got/${n * 3}',
+                    style: ts(13, c: const Color(0xFF8A6231))),
+              ],
+            ]),
+          ),
+        ]),
       ),
     );
   }
@@ -350,10 +432,20 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       height: size * 0.88,
       alignment: Alignment.center,
       decoration: BoxDecoration(
-        color: face,
+        gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color.lerp(face, Colors.white, 0.24)!, face],
+            stops: const [0, 0.55]),
+        // 밝은 테두리로 바닥 그림과 떨어져 보이게.
+        border: Border.all(
+            color: Colors.white.withValues(alpha: lit ? 0.85 : 0.5), width: 3),
         borderRadius:
             BorderRadius.all(Radius.elliptical(size / 2, size * 0.44)),
-        boxShadow: [BoxShadow(color: edge, offset: const Offset(0, 7))],
+        boxShadow: [
+          const BoxShadow(color: Color(0x2E0B2B3A), offset: Offset(0, 12)),
+          BoxShadow(color: edge, offset: const Offset(0, 7)),
+        ],
       ),
       child: lit
           ? Text('${def.number}',
@@ -491,97 +583,111 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
 
   Widget _hud() {
     final p = c.progress;
-    Widget chip(Widget icon, String text, {VoidCallback? onTap}) => _Press(
-          onTap: onTap ?? _showRecord,
-          child: Container(
-            height: 40,
-            padding: const EdgeInsets.fromLTRB(9, 0, 12, 0),
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: const [
-                BoxShadow(color: Color(0x33111827), offset: Offset(0, 3))
-              ],
-            ),
-            child: Row(mainAxisSize: MainAxisSize.min, children: [
-              icon,
-              const SizedBox(width: 5),
-              Text(text, style: ts(14, w: FontWeight.w800)),
-            ]),
-          ),
-        );
+    final got = p.totalStars(stageDefs.length), all = stageDefs.length * 3;
     return Row(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Expanded(
         child: Align(
           alignment: Alignment.topLeft,
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.topLeft,
-            child: Row(children: [
-              chip(
-                  const Icon(Icons.workspace_premium_rounded,
-                      size: 20, color: C.primaryInk),
-                  rankLabel(p.rank)),
-              const SizedBox(width: 8),
-              chip(const Icon(Icons.star_rounded, size: 21, color: C.gold),
-                  '${p.totalStars(stageDefs.length)} / ${stageDefs.length * 3}'),
-              const SizedBox(width: 8),
-              chip(const Icon(Icons.circle, size: 18, color: C.primary),
-                  '${p.pool.length} / ${p.totalStoneKinds}',
-                  onTap: _openCollection),
-            ]),
+          child: Semantics(
+            label: L('내 기록', 'My record'),
+            button: true,
+            child: _Press(
+              key: const ValueKey('record'),
+              onTap: _showRecord,
+              child: Container(
+                height: 54,
+                padding: const EdgeInsets.fromLTRB(6, 0, 14, 0),
+                decoration: _panel(18),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                        color: C.primarySoft,
+                        borderRadius: BorderRadius.circular(13)),
+                    child: CustomPaint(
+                        painter: MokPainter(
+                            band: bandColorFor(p.rank), shadow: false)),
+                  ),
+                  const SizedBox(width: 9),
+                  Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(children: [
+                        Text(rankLabel(p.rank),
+                            style: ts(15, w: FontWeight.w800, h: 1.2)),
+                        const SizedBox(width: 8),
+                        const Icon(Icons.star_rounded, size: 16, color: C.gold),
+                        Text.rich(TextSpan(
+                            text: '$got',
+                            style: ts(14, w: FontWeight.w800, h: 1.2),
+                            children: [
+                              TextSpan(
+                                  text: ' / $all',
+                                  style: ts(12,
+                                      w: FontWeight.w400, h: 1.2, c: C.muted))
+                            ])),
+                      ]),
+                      const SizedBox(height: 5),
+                      // 모은 별 막대.
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(99),
+                        child: SizedBox(
+                          width: 112,
+                          height: 6,
+                          child: LinearProgressIndicator(
+                              value: got / all,
+                              color: C.gold,
+                              backgroundColor: C.border),
+                        ),
+                      ),
+                    ],
+                  ),
+                ]),
+              ),
+            ),
           ),
         ),
       ),
       const SizedBox(width: 8),
-      ListenableBuilder(
-        listenable: Fx.I,
-        builder: (context, _) => Column(children: [
-          _round(
-              Fx.I.sound ? Icons.volume_up_rounded : Icons.volume_off_rounded,
-              Fx.I.sound ? L('소리 끄기', 'Sound off') : L('소리 켜기', 'Sound on'),
-              Fx.I.toggleSound,
-              on: Fx.I.sound),
-          const SizedBox(height: 10),
-          _round(
-              Fx.I.haptics ? Icons.vibration_rounded : Icons.mobile_off_rounded,
-              Fx.I.haptics
-                  ? L('진동 끄기', 'Vibration off')
-                  : L('진동 켜기', 'Vibration on'),
-              Fx.I.toggleHaptics,
-              on: Fx.I.haptics),
-          const SizedBox(height: 10),
-          Stack(clipBehavior: Clip.none, children: [
-            _round(Icons.collections_bookmark_rounded, L('컬렉션', 'Collection'),
-                _openCollection),
-            // 새로 열린 돌·유물이 있으면 금색 점.
-            if (p.newItems.isNotEmpty)
-              Positioned(
-                top: -3,
-                right: -3,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 14,
-                    height: 14,
-                    decoration: BoxDecoration(
-                        color: C.gold,
-                        shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 2)),
-                  ),
-                ),
+      Stack(clipBehavior: Clip.none, children: [
+        _round(Icons.collections_bookmark_rounded, L('컬렉션', 'Collection'),
+            _openCollection),
+        // 새로 열린 돌·유물이 있으면 금색 점.
+        if (p.newItems.isNotEmpty)
+          Positioned(
+            top: -3,
+            right: -3,
+            child: IgnorePointer(
+              child: Container(
+                width: 14,
+                height: 14,
+                decoration: BoxDecoration(
+                    color: C.gold,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: Colors.white, width: 2)),
               ),
-          ]),
-          const SizedBox(height: 10),
-          _round(Icons.question_mark_rounded, L('게임 방법', 'How to play'),
-              _showHowTo),
-        ]),
-      ),
+            ),
+          ),
+      ]),
+      const SizedBox(width: 8),
+      _round(Icons.settings_rounded, L('설정', 'Settings'), _showSettings),
     ]);
   }
 
-  Widget _round(IconData icon, String label, VoidCallback onTap,
-          {bool on = true}) =>
-      Semantics(
+  /// 떠 있는 흰 판: 아래쪽 두께와 옅은 그림자.
+  static BoxDecoration _panel(double r) => BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(r),
+        boxShadow: const [
+          BoxShadow(
+              color: Color(0x260B1F33), blurRadius: 12, offset: Offset(0, 6)),
+          BoxShadow(color: Color(0xFFCBD5E1), offset: Offset(0, 3)),
+        ],
+      );
+
+  Widget _round(IconData icon, String label, VoidCallback onTap) => Semantics(
         label: label,
         button: true,
         excludeSemantics: true,
@@ -589,16 +695,10 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
         child: _Press(
           onTap: onTap,
           child: Container(
-            width: 44,
-            height: 44,
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(14),
-              boxShadow: const [
-                BoxShadow(color: Color(0x33111827), offset: Offset(0, 3))
-              ],
-            ),
-            child: Icon(icon, size: 21, color: on ? C.text : C.muted),
+            width: 48,
+            height: 48,
+            decoration: _panel(16),
+            child: Icon(icon, size: 23, color: C.text),
           ),
         ),
       );
@@ -654,14 +754,18 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           },
           child: DailyCard(c: c),
         ),
-        const SizedBox(height: 10),
+        const SizedBox(height: 12),
         _Press(
           key: const ValueKey('play'),
           onTap: () => _tapStage(_current),
           child: Container(
             padding: const EdgeInsets.fromLTRB(18, 10, 10, 10),
             decoration: BoxDecoration(
-              color: C.night,
+              gradient: const LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xFF2B3F72), C.night]),
+              border: Border.all(color: const Color(0xFF3F5590), width: 1.5),
               borderRadius: BorderRadius.circular(24),
               boxShadow: const [
                 BoxShadow(color: Color(0xFF101B36), offset: Offset(0, 5))
@@ -686,7 +790,8 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
                     Text(def.name,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: ts(18, w: FontWeight.w800, c: Colors.white)),
+                        style: ts(20,
+                            w: FontWeight.w800, h: 1.25, c: Colors.white)),
                     Text(L('목표 {0}점', 'Goal {0}', [target]),
                         style: ts(12, w: FontWeight.w400, c: C.nightText)),
                   ],
@@ -803,14 +908,52 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     ]);
   }
 
+  void _showSettings() {
+    Widget toggle(IconData icon, String label, bool on, VoidCallback flip) =>
+        MergeSemantics(
+          child: Row(children: [
+            Icon(icon, size: 22, color: on ? C.primaryInk : C.muted),
+            const SizedBox(width: 12),
+            Expanded(child: Text(label, style: ts(16))),
+            Switch(
+                value: on,
+                activeThumbColor: Colors.white,
+                activeTrackColor: C.primary,
+                onChanged: (_) => flip()),
+          ]),
+        );
+    _popup(L('설정', 'Settings'), [
+      ListenableBuilder(
+        listenable: Fx.I,
+        builder: (_, __) => Column(children: [
+          toggle(
+              Fx.I.sound ? Icons.volume_up_rounded : Icons.volume_off_rounded,
+              L('소리', 'Sound'),
+              Fx.I.sound,
+              Fx.I.toggleSound),
+          toggle(
+              Fx.I.haptics ? Icons.vibration_rounded : Icons.mobile_off_rounded,
+              L('진동', 'Vibration'),
+              Fx.I.haptics,
+              Fx.I.toggleHaptics),
+        ]),
+      ),
+      const SizedBox(height: 10),
+      BigButton(
+          label: L('게임 방법', 'How to play'),
+          icon: Icons.question_mark_rounded,
+          primary: false,
+          height: 50,
+          onTap: () {
+            Navigator.of(context).pop();
+            c.openTutorial();
+          }),
+    ]);
+  }
+
   void _openCollection() {
     Fx.I.play(Snd.tap);
     c.openCollection();
-  }
-
-  void _showHowTo() {
-    Fx.I.play(Snd.tap);
-    c.openTutorial();
   }
 }
 

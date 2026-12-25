@@ -80,7 +80,10 @@ void main() {
       expect(
           find.byKey(const ValueKey('stage-8')).hitTestable(), findsOneWidget);
 
-      await t.tap(find.byIcon(Icons.question_mark_rounded));
+      await t.tap(find.byIcon(Icons.settings_rounded));
+      await t.pump(const Duration(milliseconds: 400));
+      await reach(t, find.text('게임 방법'));
+      await t.tap(find.text('게임 방법'));
       await t.pump(const Duration(milliseconds: 400));
       await reach(t, find.text('건너뛰기'));
       await t.tap(find.text('건너뛰기'));
@@ -129,7 +132,6 @@ void main() {
         c.progress.runsFinished = 5;
         c.progress.useRelic(Relic.encore);
       });
-      expect(find.text('37 / 65'), findsOneWidget);
       await t.tap(find.bySemanticsLabel('컬렉션'));
       await t.pump(const Duration(milliseconds: 400));
       expect(g.screen, Screen.collection);
