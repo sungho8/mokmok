@@ -796,6 +796,12 @@ const jaWords = <String, String>{
   '진동 켜기': '振動をオン',
   // How to play
   '게임 방법': '遊び方',
+  // Settings
+  '설정': '設定',
+  // Sound
+  '소리': 'サウンド',
+  // Vibration
+  '진동': '振動',
   // Back to my stage
   '내 위치로': '自分の位置へ',
   // Goal {0}

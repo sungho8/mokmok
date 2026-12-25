@@ -31,7 +31,7 @@ void main() {
 
   Future<void> shot(
       WidgetTester t, String name, void Function(GameController) setup,
-      {int ms = 900}) async {
+      {int ms = 900, Future<void> Function()? act}) async {
     SharedPreferences.setMockInitialValues({'tutorialDone': true});
     t.view.physicalSize = const Size(780, 1688);
     t.view.devicePixelRatio = 2;
@@ -41,6 +41,12 @@ void main() {
     await t.pumpWidget(MokMokApp(controller: c));
     for (var i = 0; i < ms ~/ 50; i++) {
       await t.pump(const Duration(milliseconds: 50));
+    }
+    if (act != null) {
+      await act();
+      for (var i = 0; i < 12; i++) {
+        await t.pump(const Duration(milliseconds: 50));
+      }
     }
     await expectLater(
         find.byType(MaterialApp), matchesGoldenFile('out/$name.png'));
@@ -87,7 +93,7 @@ void main() {
     await t.pump(const Duration(seconds: 31));
   }
 
-  for (final n in [34, 39, 44, 49]) {
+  for (final n in [3, 8, 13, 18, 23, 28, 33, 38, 43, 48]) {
     testWidgets(
         'map_$n',
         (t) => shot(t, 'map_$n', (c) {
@@ -234,6 +240,11 @@ void main() {
     await expectLater(
         find.byType(MaterialApp), matchesGoldenFile('out/sheet.png'));
   });
+  testWidgets(
+      'home_settings',
+      (t) => shot(t, 'home_settings', (_) {}, act: () async {
+            await t.tap(find.byIcon(Icons.settings_rounded));
+          }));
   testWidgets('daily_result', (t) => daily(t, 'daily_result'));
   testWidgets('daily_share', (t) => daily(t, 'daily_share', share: true));
   testWidgets(

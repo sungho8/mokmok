@@ -322,7 +322,7 @@ void main() {
         ..settled(skipped: false)
         ..leave('home');
       final c = await pump(t, log);
-      await t.tap(find.byIcon(Icons.workspace_premium_rounded).first);
+      await t.tap(find.byKey(const ValueKey('record')));
       await t.pump(const Duration(milliseconds: 500));
       await t.ensureVisible(find.text('플레이 기록 보기'));
       await t.pump(const Duration(milliseconds: 300));

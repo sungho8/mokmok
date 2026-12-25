@@ -443,23 +443,23 @@ class DailyCard extends StatelessWidget {
             ? L('두다 만 판이 있어요', 'Pick up where you left off')
             : L('모두 같은 판 · 하루 한 번', 'One shared board a day');
     return Container(
-      padding: const EdgeInsets.fromLTRB(12, 8, 10, 8),
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 6),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(20),
         boxShadow: const [
-          BoxShadow(color: Color(0x33111827), offset: Offset(0, 4))
+          BoxShadow(color: Color(0xFFCBD5E1), offset: Offset(0, 4))
         ],
       ),
       child: Row(children: [
         Container(
-          width: 44,
-          height: 44,
+          width: 40,
+          height: 40,
           decoration: BoxDecoration(
               color: const Color(0xFFFFF3D6),
               borderRadius: BorderRadius.circular(13)),
           child: const Icon(Icons.today_rounded,
-              size: 26, color: Color(0xFFD97706)),
+              size: 24, color: Color(0xFFD97706)),
         ),
         const SizedBox(width: 11),
         Expanded(
@@ -472,7 +472,7 @@ class DailyCard extends StatelessWidget {
                     child: Text(L('오늘의 판 #{0}', 'Daily #{0}', [c.today]),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: ts(16, w: FontWeight.w800)),
+                        style: ts(15, w: FontWeight.w800, h: 1.3)),
                   ),
                   if (streak >= 2) ...[
                     const SizedBox(width: 6),
@@ -487,7 +487,7 @@ class DailyCard extends StatelessWidget {
                     child: Text(sub,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: ts(13, w: FontWeight.w400, c: C.muted)),
+                        style: ts(12, w: FontWeight.w400, h: 1.3, c: C.muted)),
                   ),
                   if (done) ...[
                     const SizedBox(width: 6),
@@ -498,7 +498,7 @@ class DailyCard extends StatelessWidget {
         ),
         const SizedBox(width: 8),
         Container(
-          height: 40,
+          height: 38,
           padding: const EdgeInsets.symmetric(horizontal: 14),
           alignment: Alignment.center,
           decoration: BoxDecoration(
