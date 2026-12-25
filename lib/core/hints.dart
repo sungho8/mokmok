@@ -68,13 +68,13 @@ String? spotCondition(Board b, int i, StoneKind kind) {
         for (var c = 0; c < b.width; c++)
           if (b.at(c, y) == Cell.rival) c
       ].length;
-      return n > 0 ? L('$n개', '$n') : null;
+      return n > 0 ? L('{0}개', '{0}', [n]) : null;
     case StoneKind.bomb:
     case StoneKind.absorb:
     case StoneKind.push:
       return rivalN > 0 ? '' : null;
     case StoneKind.flip:
-      return rivalN > 0 ? L('$rivalN개', '$rivalN') : null;
+      return rivalN > 0 ? L('{0}개', '{0}', [rivalN]) : null;
     default:
       return null;
   }

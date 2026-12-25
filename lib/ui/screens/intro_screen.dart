@@ -151,7 +151,7 @@ class IntroScreen extends StatelessWidget {
                             w: FontWeight.w800, c: Colors.white, h: 1.1)),
                     if (best != null) ...[
                       const SizedBox(height: 2),
-                      Text(L('내 최고 $best점', 'My best $best'),
+                      Text(L('내 최고 {0}점', 'My best {0}', [best]),
                           style: ts(12, c: const Color(0xFFFDE68A))),
                     ],
                   ],
@@ -208,10 +208,10 @@ class IntroScreen extends StatelessWidget {
                       w: FontWeight.w400,
                       c: rival ? const Color(0xFF9A3412) : C.muted)),
               const SizedBox(height: 2),
-              Text(v,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ts(15, c: rival ? C.rivalInk : C.text)),
+              FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child:
+                      Text(v, style: ts(15, c: rival ? C.rivalInk : C.text))),
             ],
           ),
         );
@@ -222,22 +222,21 @@ class IntroScreen extends StatelessWidget {
         Expanded(
             child: tile(
                 L('라이벌', 'Rival'),
-                L('${def.rivalPerTurn}명 · ${def.strengthLabel}',
-                    '${def.rivalPerTurn} · ${def.strengthLabel}'),
+                L('{0}명 · {1}', '{0} {1}',
+                    [def.rivalPerTurn, def.strengthLabel]),
                 rival: true)),
       ]),
       const SizedBox(height: 8),
       Row(children: [
         Expanded(
-            child: tile(L('상점', 'Shop'),
-                L('${def.shopSize}칸', '${def.shopSize} stones'))),
+            child: tile(L('상점', 'Shop'), L('{0}칸', '{0}', [def.shopSize]))),
         const SizedBox(width: 8),
         Expanded(
             child: tile(
                 L('리롤', 'Reroll'),
                 def.rerolls == 0
                     ? L('없음', 'None')
-                    : L('${def.rerolls}회', '${def.rerolls}'))),
+                    : L('{0}회', '{0}', [def.rerolls]))),
       ]),
     ]);
   }

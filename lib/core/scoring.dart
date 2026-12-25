@@ -69,7 +69,7 @@ class LineResult {
   int get total => plain * scale;
   bool get isBig => mult >= 2 || line.length == 5;
 
-  String get lengthLabel => L('${line.length}목', '${line.length}-row');
+  String get lengthLabel => L('{0}목', '{0}-row', [line.length]);
 
   /// "(10 + 3) × 2" 같은 계산식. 단순하면 그냥 숫자.
   String get formula {
@@ -523,7 +523,7 @@ class Scorer {
     if (scale < 1) {
       base = max(1, (base * scale).round());
       final t = '×${scale.toString().replaceFirst(RegExp(r'\.?0+$'), '')}';
-      tags.add(L('$t 라이벌 여럿', '$t many rivals'));
+      tags.add(L('{0} 라이벌 여럿', '{0} many rivals', [t]));
       parts.add(Part(L('라이벌 여럿', 'Many rivals'), PartKind.base, 0, text: t));
     }
     final gold = l.cells.any(b.gold.contains);
@@ -580,15 +580,15 @@ class Scorer {
       if (b.countNeighbors(i, Cell.mine) <= 1) islands++;
     }
     if (islands > 0) {
-      bonuses.add(Bonus(L('무인도돌 $islands개', 'Island ×$islands'),
+      bonuses.add(Bonus(L('무인도돌 {0}개', 'Island ×{0}', [islands]),
           '$islands × 50', islands * 50));
     }
     final counters =
         b.cellsOf(StoneKind.counter).where((i) => b.tags[i] == 1).length;
     if (counters > 0) {
       bonuses.add(Bonus(
-          L('반격돌 · 라이벌 3목 막음 $counters번',
-              'Counter · blocked 3-rows: $counters'),
+          L('반격돌 · 라이벌 3목 막음 {0}번', 'Counter · blocked 3-rows: {0}',
+              [counters]),
           '$counters × 30',
           counters * 30));
     }
@@ -606,7 +606,7 @@ class Scorer {
         .length;
     if (blocked > 0) {
       bonuses.add(Bonus(
-          L('방패돌 · 막은 줄 $blocked개', 'Shield · blocked rows: $blocked'),
+          L('방패돌 · 막은 줄 {0}개', 'Shield · blocked rows: {0}', [blocked]),
           '$blocked × 20',
           blocked * 20));
     }
@@ -617,7 +617,8 @@ class Scorer {
         b.cellsOf(StoneKind.greed).where((i) => !dirsOf.containsKey(i)).length;
     if (greedy > 0) {
       bonuses.add(Bonus(
-          L('탐욕돌 · 줄에 못 낀 돌 $greedy개', 'Greed · stones without a row: $greedy'),
+          L('탐욕돌 · 줄에 못 낀 돌 {0}개', 'Greed · stones without a row: {0}',
+              [greedy]),
           '$greedy × −30',
           -30 * greedy));
     }
@@ -627,7 +628,8 @@ class Scorer {
       final n = dirsOf.values.where((v) => v.length >= 2).length;
       if (n > 0) {
         bonuses.add(Bonus(
-            L('교차로 · 두 줄에 걸친 돌 $n개', 'Crossroads · stones in 2 rows: $n'),
+            L('교차로 · 두 줄에 걸친 돌 {0}개', 'Crossroads · stones in 2 rows: {0}',
+                [n]),
             '$n × 6',
             n * 6,
             relic: Relic.crossroad));
@@ -637,7 +639,8 @@ class Scorer {
       final n = dirsOf.values.where((v) => v.length >= 3).length;
       if (n > 0) {
         bonuses.add(Bonus(
-            L('별자리 · 세 줄에 걸친 돌 $n개', 'Constellation · stones in 3 rows: $n'),
+            L('별자리 · 세 줄에 걸친 돌 {0}개', 'Constellation · stones in 3 rows: {0}',
+                [n]),
             '$n × 50',
             n * 50,
             relic: Relic.constellation));
@@ -646,13 +649,15 @@ class Scorer {
     if (has(Relic.volume) && mineLines.isNotEmpty) {
       final n = mineLines.length;
       bonuses.add(Bonus(
-          L('물량 공세 · 내 줄 $n개', 'Mass Attack · my rows: $n'), '$n × 5', n * 5,
+          L('물량 공세 · 내 줄 {0}개', 'Mass Attack · my rows: {0}', [n]),
+          '$n × 5',
+          n * 5,
           relic: Relic.volume));
     }
     if (has(Relic.mirror) && rivalLines.isNotEmpty) {
       final n = rivalLines.length;
-      bonuses.add(Bonus(
-          L('거울 · 라이벌 줄 $n개', 'Mirror · rival rows: $n'), '$n × 4', n * 4,
+      bonuses.add(Bonus(L('거울 · 라이벌 줄 {0}개', 'Mirror · rival rows: {0}', [n]),
+          '$n × 4', n * 4,
           relic: Relic.mirror));
     }
     if (has(Relic.absorbWard) && rivalLines.isNotEmpty) {
@@ -665,7 +670,7 @@ class Scorer {
       final n = rivalLines.where((l) => l.length >= 4).length;
       if (n > 0) {
         bonuses.add(Bonus(
-            L('가지치기 · 라이벌 4목 이상 $n개', 'Pruning · rival rows of 4+: $n'),
+            L('가지치기 · 라이벌 4목 이상 {0}개', 'Pruning · rival rows of 4+: {0}', [n]),
             '$n × 10',
             n * 10,
             relic: Relic.prune));
@@ -673,8 +678,10 @@ class Scorer {
     }
     if (has(Relic.piggy) && ctx.rerollsLeft > 0) {
       final n = ctx.rerollsLeft;
-      bonuses.add(Bonus(L('저금통 · 남은 리롤 $n회', 'Piggy Bank · rerolls left: $n'),
-          '$n × 15', n * 15,
+      bonuses.add(Bonus(
+          L('저금통 · 남은 리롤 {0}회', 'Piggy Bank · rerolls left: {0}', [n]),
+          '$n × 15',
+          n * 15,
           relic: Relic.piggy));
     }
     void simple(Relic r, String detail, String formula, int v) {
@@ -688,21 +695,18 @@ class Scorer {
       for (var i = 0; i < b.cells.length; i++)
         if (b.cells[i] == Cell.mine) i
     ];
-    simple(
-        Relic.conquest,
-        L('내 돌 ${myCells.length}개', 'stones: ${myCells.length}'),
-        '${myCells.length} × 3',
-        myCells.length * 3);
+    simple(Relic.conquest, L('내 돌 {0}개', 'stones: {0}', [myCells.length]),
+        '${myCells.length} × 3', myCells.length * 3);
     if (has(Relic.corners)) {
       final n = myCells.where(b.isCornerCell).length;
-      simple(Relic.corners, L('구석의 내 돌 $n개', 'corner stones: $n'), '$n × 20',
-          n * 20);
+      simple(Relic.corners, L('구석의 내 돌 {0}개', 'corner stones: {0}', [n]),
+          '$n × 20', n * 20);
     }
     if (mineLines.length >= 8) {
       final n = mineLines.length;
-      simple(Relic.bigFamily, L('내 줄 $n개', 'my rows: $n'), '+60', 60);
+      simple(Relic.bigFamily, L('내 줄 {0}개', 'my rows: {0}', [n]), '+60', 60);
     }
-    simple(Relic.bounty, L('잡은 돌 ${b.captured}개', 'captured: ${b.captured}'),
+    simple(Relic.bounty, L('잡은 돌 {0}개', 'captured: {0}', [b.captured]),
         '${b.captured} × 10', b.captured * 10);
     if (has(Relic.pairs) || has(Relic.diversity)) {
       final count = <StoneKind, int>{};
@@ -711,10 +715,11 @@ class Scorer {
         if (k != StoneKind.basic) count[k] = (count[k] ?? 0) + 1;
       }
       final pairs = count.values.fold(0, (s, n) => s + n ~/ 2);
-      simple(Relic.pairs, L('같은 돌 $pairs쌍', 'pairs: $pairs'), '$pairs × 15',
+      simple(Relic.pairs, L('같은 돌 {0}쌍', 'pairs: {0}', [pairs]), '$pairs × 15',
           pairs * 15);
       final n = count.length;
-      simple(Relic.diversity, L('특수 돌 $n종', 'kinds: $n'), '$n × 3', n * 3);
+      simple(
+          Relic.diversity, L('특수 돌 {0}종', 'kinds: {0}', [n]), '$n × 3', n * 3);
     }
     if ({for (final l in mineLines) _dirIndex(l)}.length == 4) {
       simple(Relic.compass, L('네 방향 모두', 'all 4 directions'), '+60', 60);
