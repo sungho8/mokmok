@@ -105,7 +105,7 @@
 - `lib/services/sfx.dart` 소리·진동 (`Fx.I.play(Snd.x)`, `Fx.I.buzz(...)`, 홈·일시정지에서 켜기/끄기 저장). 효과음은 Kenney CC0 팩(Interface Sounds · Impact Sounds · Casino Audio, kenney.nl)을 `tool/import_sfx.sh <zip 푼 폴더>`로 wav 변환 → `assets/sfx/*.wav` (2026-12-01, 직접 합성 소리가 조잡하다는 피드백). 줄 소리 12단계는 유리 종소리를 펜타토닉으로 올린 것(정산 콤보마다 한 음씩). zip은 저장소에 넣지 않음.
   - 웹에서 `MissingPluginException ... audioplayers.global` 이 나오면 옛 빌드 캐시: `.dart_tool/flutter_build/*/web_plugin_registrant.dart` 지우고 다시 빌드, 브라우저도 강력 새로고침.
 - `lib/ui/` theme(색 토큰 C), widgets(board_view, stone_view, common), screens
-- 테스트: `test/scoring_test.dart`, `test/stones_test.dart`, `test/stages_test.dart`(규칙·30스테이지 끝까지 두기), `test/scroll_test.dart`(작은 화면 4종에서 버튼까지 닿는지), `test/flow_test.dart`(한 판 끝까지 두고 정산 전에 저장되는지), `test/hints_test.dart`(돌 고를 때 판 위 힌트·효과 칩). 밸런스 봇 `tool/simulate.dart`(`dart run tool/simulate.dart 200`)
+- 테스트: `test/scoring_test.dart`, `test/stones_test.dart`, `test/stages_test.dart`(규칙·30스테이지 끝까지 두기), `test/scroll_test.dart`(작은 화면 4종에서 버튼까지 닿는지), `test/flow_test.dart`(한 판 끝까지 두고 정산 전에 저장되는지), `test/hints_test.dart`(돌 고를 때 판 위 힌트·효과 칩), `test/move_fx_test.dart`(착수 연출·순서). 밸런스 봇 `tool/simulate.dart`(`dart run tool/simulate.dart 200`)
 
 ## 콘텐츠 추가 (2026-12-24)
 - **스테이지 50개**(31~50: 구름 섬 · 산호 바다 · 얼음 동굴 · 용암 성), **돌 65종**, **유물 50종**. 위쪽의 '30스테이지·50종·36종'은 그 전 기록.
@@ -127,11 +127,20 @@
 - `Board.reserved` = 내 전용 칸(장벽돌·바리케이드). 상점을 채우는 유물(원군·행운의 여신·올인)은 상점을 잠가 준다.
 - **설명 쓰는 법**: 24자 이내 한 문장. '포함된 줄'은 '줄', '주변'은 '옆', 조건은 '~면', 개수는 '~마다/당'. `content2_test.dart`가 길이를 검사.
 
+## 착수 연출 · 점수 숫자 (2026-12-26)
+- "잘 둔 건지 모르겠다 · 숫자가 늘 보여 지저분하다" 피드백. 시안: https://claude.ai/artifact/GaQwuaDFdy8yywcckC8KWX
+- 순서: 내 결과(`GameController._showResult`, `resolving`) → 라이벌 차례(`busy`). 결과 시간은 `MoveFx.endAt`(평범 0.35초 ~ 유물 여럿 약 1.5초), 화면을 누르면 건너뜀(`skipResult`). 합계는 점수가 날아가 닿을 때 바뀜(`heldTotal`). 쌍돌처럼 더 둘 돌이 남으면 기다리지 않음.
+- `core/move_fx.dart`가 둔 수가 만든 일(새 줄·유물 단계·부서진 돌·뒤집힌 돌·막은 줄·다음에 이을 칸)을 계산하고, `widgets/move_fx_paint.dart`가 그린다.
+- **판정 문구('좋은 수!')와 놓친 자리 표시는 넣지 않기로 함.** 좋은 정도는 이펙트 크기로: 고리·별·숫자가 커지고 15점부터 판 둘레 금빛, 40점부터 빛살.
+- 판 위 숫자는 평소에 숨김. 효과가 나는 특수 돌은 얇은 테두리만. 위쪽 점수 막대를 누르는 동안 전부 보임(눈 아이콘).
+- '라이벌 차례' 띠는 판 가운데 → 판 아래 테두리의 작은 표시.
+- 화면 그림: `flutter test tool/preview/move_fx_test.dart --update-goldens`.
+
 ## 오늘의 판 · 랭킹 · 공유 (2026-12-23)
 - **오늘의 판**(`core/daily.dart`): 1회차 = 2026-12-23. 날짜에서 시드를 만들고 `RunState(fair: true)`가 수마다 따로 난수를 써서 모두 같은 판·상점·유물·라이벌을 받는다. 난수는 `SeededRandom`(곱셈 없는 xorshift32, 웹과 앱 결과가 같음). **`core/seeded.dart`·상점·라이벌 규칙을 바꾸면 그날 판이 달라지니** `daily_test.dart` 기준값을 확인할 것.
 - 돌은 모두 열린 상태, 급수 영향 없음. **하루 첫 판만 기록**, 다시 두면 '연습'. 행동 기록(`dailyLog`)을 저장해 껐다 켜도 같은 자리부터 이어 둔다.
 - **랭킹**(`services/rank_service.dart`): 익명 로그인 + Firestore REST. `--dart-define=FIREBASE_API_KEY=` 없으면 칸이 통째로 숨는다. '올리기'를 누르기 전에는 아무것도 보내지 않음. 규칙은 `firestore.rules`. 점수는 기기에서 계산해 올리므로 조작을 완전히 막지는 못한다.
-  - **2026-12-24에 켬.** Firestore `(default)`는 서울(asia-northeast3, 위치는 못 바꿈), 익명 로그인 켜짐. 웹 배포는 `tool/deploy_web.sh`(키를 Firebase에서 읽어 넣어 빌드·배포). 규칙을 고치면 `firebase deploy --only firestore:rules`.
+  - **2026-12-24에 켬.** Firestore `(default)`는 서울(asia-northeast3, 위치는 못 바꿈), 익명 로그인 켜짐. 웹 배포는 `tool/deploy_web.sh`(키를 Firebase에서 읽어 넣어 빌드·배포). Android 릴리스는 `tool/build_android.sh`(APK) / `tool/build_android.sh appbundle`(AAB), 키는 같은 방식으로 넣는다. 규칙을 고치면 `firebase deploy --only firestore:rules`.
   - 이상한 닉네임·점수는 콘솔에서 `daily/{회차}/scores`의 문서를 지운다.
 - **공유**(`services/share_service.dart`): 결과 그림 + 글. 주소는 `kPlayUrl`.
 - **글자**: 화면 문구는 전부 `L('한국어', 'English')`(`core/lang.dart`), 기기 언어로 정함. `english_test.dart`가 한글이 남았는지 검사.
