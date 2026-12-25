@@ -426,7 +426,8 @@ class _SettlementScreenState extends State<SettlementScreen>
     return _wait(g, 1250);
   }
 
-  void _finish() {
+  void _finish({bool skipped = false}) {
+    widget.c.plays.settled(skipped: skipped);
     _gen++;
     sweep.stop();
     setState(() {
@@ -552,7 +553,7 @@ class _SettlementScreenState extends State<SettlementScreen>
   Widget build(BuildContext context) {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
-      onTap: done ? null : _finish,
+      onTap: done ? null : () => _finish(skipped: true),
       child: AnimatedBuilder(
         animation: Listenable.merge(
             [loop, sweep, shake, flash, fly, goalFx, confetti, panel]),

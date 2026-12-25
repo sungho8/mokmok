@@ -36,7 +36,9 @@ import 'package:mokmok/core/lang.dart';
         final line = '\n'.allMatches(src.substring(0, m.start)).length + 1;
         bad.add('${f.path}:$line');
       } else {
-        words.putIfAbsent(text(a[1]!), () => text(a[2]!));
+        final ko = text(a[1]!);
+        // L('', '#en') 처럼 한국어가 빈 것은 번역할 말이 아니다.
+        if (ko.isNotEmpty) words.putIfAbsent(ko, () => text(a[2]!));
       }
     }
   }

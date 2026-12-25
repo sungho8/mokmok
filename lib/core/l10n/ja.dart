@@ -820,6 +820,8 @@ const jaWords = <String, String>{
   '해금한 돌': '解放した石',
   // Runs cleared
   '통과한 판': 'クリア回数',
+  // Play history
+  '플레이 기록 보기': 'プレイ記録を見る',
   // Practice
   '연습': '練習',
   // Today's result is already saved
@@ -846,8 +848,103 @@ const jaWords = <String, String>{
   '규칙': 'ルール',
   // Start
   '시작': 'スタート',
-  // Rival {0}
+  // Share your play history?
+  '플레이 기록을 보내 주실래요?': 'プレイ記録を送ってもらえますか？',
+  // To improve the game, we send the developer your stages, scores, move counts, start and play times, whether you skipped the scoring, and what you tapped afterwards.\n\nNo name or contact details, only an anonymous ID. You can turn this off anytime in My record > Play history.
+  '게임을 고치는 데 쓰려고 스테이지, 점수, 둔 수, 시작 시각과 판 시간, 정산을 건너뛰었는지, 끝난 뒤 누른 버튼을 개발자에게 보내요.\n\n이름과 연락처는 보내지 않고 익명 번호로만 구분해요. 내 기록 > 플레이 기록에서 언제든 끌 수 있어요.':
+      'ゲームの改善のため、ステージ、点数、手数、開始時刻とプレイ時間、精算をスキップしたか、終了後に押したボタンを開発者に送ります。\n\n名前や連絡先は送らず、匿名の番号だけで区別します。自分の記録 > プレイ記録 からいつでもオフにできます。',
+  // No thanks
+  '안 보낼래요': '送らない',
+  // Share
+  '보내기': '送る',
+  // {0}s
+  '{0}초': '{0}秒',
+  // {0}m {1}s
+  '{0}분 {1}초': '{0}分{1}秒',
+  // Built without a server key.
+  '서버 키 없이 빌드한 앱이에요.': 'サーバーキーなしでビルドされたアプリです。',
+  // No access. Add a document with this ID to the admins collection in Firestore, then reload.
+  '볼 권한이 없어요. Firestore의 admins 컬렉션에 아래 번호로 문서를 만들고 다시 불러오세요.':
+      '閲覧権限がありません。Firestoreのadminsコレクションに下の番号でドキュメントを作り、再読み込みしてください。',
+  // Couldn't load the history.
+  '기록을 못 불러왔어요.': '記録を読み込めませんでした。',
+  // Play history
+  '플레이 기록': 'プレイ記録',
+  // Reload
+  '다시 불러오기': '再読み込み',
+  // Everyone
+  '모두': '全員',
+  // This device
+  '이 기기': 'この端末',
+  // Nothing yet. Play a game to see it here.
+  '아직 기록이 없어요. 한 판 두면 여기에 쌓여요.': 'まだ記録がありません。1回遊ぶとここにたまります。',
+  // Delete shared history?
+  '보낸 기록을 지울까요?': '送った記録を削除しますか？',
+  // This removes all your play history from the server and stops sharing. It cannot be undone.
+  '서버에 있는 내 플레이 기록을 모두 지우고 보내기를 꺼요. 되돌릴 수 없어요.':
+      'サーバーにある自分のプレイ記録をすべて削除し、送信をオフにします。元に戻せません。',
+  // Cancel
+  '취소': 'キャンセル',
+  // Delete
+  '지우기': '削除',
+  // Shared history deleted.
+  '보낸 기록을 지웠어요.': '送った記録を削除しました。',
+  // Couldn't delete. Try again soon.
+  '못 지웠어요. 잠시 뒤 다시 해 주세요.': '削除できませんでした。しばらくしてからもう一度お試しください。',
+  // Delete shared history
+  '보낸 기록 지우기': '送った記録を削除',
+  // Share with the developer
+  '개발자에게 기록 보내기': '開発者に記録を送る',
+  // Sent with an anonymous ID only.
+  '이름 없이 익명 번호로만 보내요.': '名前なしで、匿名の番号だけを送ります。',
+  // Players
+  '사람': '人数',
+  // {0}
+  '{0}명': '{0}人',
+  // Games
+  '판 수': 'プレイ回数',
+  // {0}
+  '{0}판': '{0}回',
+  // Game length (median)
+  '한 판 시간 (중앙값)': '1回の時間（中央値）',
+  // My moves (median)
+  '내 수 (중앙값)': '自分の手数（中央値）',
+  // Left unfinished
+  '두다 만 판': '途中でやめた回',
+  // Skipped scoring
+  '정산 건너뜀': '精算をスキップ',
+  // Played again within 10 min
+  '10분 안에 한 판 더': '10分以内にもう1回',
+  // By stage
+  '스테이지별': 'ステージ別',
+  // Recent games
+  '최근 판': '最近のプレイ',
+  // Stage {0} · {1} games
+  '스테이지 {0} · {1}판': 'ステージ {0} · {1}回',
+  // {0} unfinished
+  '두다 맒 {0}': '途中 {0}',
+  // Practice #{0}
+  '연습 #{0}': '練習 #{0}',
+  // Quit
+  '그만둠': '中断',
+  // Closed mid-game
+  '두다가 닫음': '途中で終了',
+  // Playing
+  '두는 중': '対局中',
+  // P{0}
+  '{0}번': '{0}番',
+  // {0} moves
+  '{0}수': '{0}手',
+  // rival {0}
   '라이벌 {0}': 'ライバル {0}',
+  // skipped at {0}
+  '정산 {0}에 건너뜀': '精算 {0}でスキップ',
+  // scoring {0}
+  '정산 {0}': '精算 {0}',
+  // then next stage
+  '다음 스테이지로': '次のステージへ',
+  // then retry
+  '다시 하기': 'もう一度',
   // Bonus
   '보너스': 'ボーナス',
   // Base score

@@ -1,5 +1,5 @@
 import 'package:mokmok/core/lang.dart';
 
-import 'lang_screens.dart';
+import 'english_test.dart';
 
 void main() => checkLang(AppLang.ja);
