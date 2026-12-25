@@ -150,6 +150,10 @@
 - 폭탄이 없앤 칸은 바로 다음 라이벌 차례에 되찾지 못함(`guarded`, 방패 표시). 정산은 최대 15초 안쪽(작은 줄은 빠르게, 큰 줄 3개만 크게).
 - 화면 그림: `flutter test tool/preview --update-goldens` → `tool/preview/out/` (저장소에 안 올림).
 
+## 스토어 서명 · 앱 아이콘 (2026-12-26)
+- **Android 서명**: `android/app/build.gradle.kts`가 `android/key.properties`(storePassword·keyPassword·keyAlias·storeFile)를 읽어 업로드 키로 서명한다. 파일이 없으면 디버그 키로 빌드(에뮬 확인용, 스토어에는 못 올림). **키 파일과 비밀번호는 사용자가 직접 만들고 보관. 커밋하거나 채팅으로 묻지 말 것.**
+- **아이콘**: '라이벌 대결'(목목이 뒤에서 라이벌이 노려봄). 원본은 `tool/icon/icon.svg`, Android 적응형은 `android_background.svg` + `android_foreground.svg`(108 단위, 가운데 72가 보이는 영역). Play 스토어 등록용은 `tool/icon/play_store_512.png`. 바꿀 때는 원본을 고치고 Android `mipmap-*`, iOS `AppIcon.appiconset`, `web/icons`·`web/favicon.png`를 모두 다시 뽑는다. iOS 아이콘에는 알파 채널이 있으면 안 된다.
+
 ## 플레이 기록 (2026-12-26)
 - `services/play_log.dart`(`PlayLog.I`): 판마다 스테이지·판 시간·라이벌 대기 시간·내 수·점수·별·정산 시간과 건너뛰기·끝난 뒤 누른 버튼을 남긴다. 판을 시작할 때부터 저장해서 도중에 앱을 닫아도 '두다 만 판'으로 남는다. 앱을 내려 둔 시간은 빠진다. 기기에는 최근 200판까지.
 - **보내기**: 처음 켤 때 한 번 묻고(`askPlayConsent`), 동의하면 Firestore `plays/{익명번호}_{시작시각}`에 자동으로 보낸다. 판을 시작·끝낼 때, 떠날 때, 앱을 내릴 때 같은 문서를 덮어쓴다. 랭킹과 같은 익명 계정을 쓰고, `FIREBASE_API_KEY` 없이 빌드하면 묻지도 보내지도 않는다. 필드를 바꾸면 `firestore.rules`의 `plays`도 같이 고칠 것(필드 수까지 검사한다).
