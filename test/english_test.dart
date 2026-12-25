@@ -7,6 +7,7 @@ import 'package:mokmok/core/run.dart';
 import 'package:mokmok/core/stones.dart';
 import 'package:mokmok/game_controller.dart';
 import 'package:mokmok/main.dart';
+import 'package:mokmok/services/play_log.dart';
 import 'package:mokmok/services/share_service.dart';
 import 'package:mokmok/services/storage.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -53,6 +54,20 @@ void main() {
       c.openCollection();
     },
     'collection_new': (c) => c.openCollection(),
+    'plays': (c) {
+      c.plays.records
+        ..clear()
+        ..addAll([
+          for (final end in PlayEnd.values)
+            PlayRecord(at: 1, mode: 'daily', stage: 3, target: 150, day: 2)
+              ..end = end
+              ..settle = 'skip'
+              ..next = 'retry',
+          PlayRecord(at: 2, mode: 'stage', stage: 3, target: 150),
+        ]);
+      addTearDown(c.plays.records.clear);
+      c.openPlays();
+    },
     'tutorial': (c) => c.openTutorial(),
     'intro': (c) => c.startStage(29),
     'daily': (c) => c.startDaily(),

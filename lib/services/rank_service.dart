@@ -23,8 +23,9 @@ class RankBoard {
 }
 
 /// 오늘의 판 랭킹. Firebase 익명 로그인 + Firestore를 REST로 쓴다
-/// (플러그인 없이 웹·앱이 같은 코드). 올라가는 것은 닉네임·점수·별뿐이고,
-/// 사용자가 '랭킹에 올리기'를 누르기 전에는 아무것도 보내지 않는다.
+/// (플러그인 없이 웹·앱이 같은 코드). 랭킹에 올라가는 것은 닉네임·점수·별뿐이고,
+/// 사용자가 '랭킹에 올리기'를 누르기 전에는 보내지 않는다.
+/// 플레이 기록(play_log.dart)도 같은 계정으로 보낸다 (따로 동의를 받는다).
 ///
 /// 키는 빌드 때 넣는다: --dart-define=FIREBASE_API_KEY=…
 /// 키가 없으면 [enabled]가 false고 화면에서 랭킹 칸이 사라진다.
@@ -80,9 +81,12 @@ class RankService extends ChangeNotifier {
       q);
 
   Future<Map<String, dynamic>> _post(Uri uri, Object body,
-      {bool auth = false, bool form = false}) async {
-    final res = await _http
-        .post(uri,
+      {bool auth = false, bool form = false, String method = 'POST'}) async {
+    final res = await (switch (method) {
+      'PATCH' => _http.patch,
+      'DELETE' => _http.delete,
+      _ => _http.post,
+    })(uri,
             headers: {
               'Content-Type': form
                   ? 'application/x-www-form-urlencoded'
@@ -96,8 +100,27 @@ class RankService extends ChangeNotifier {
     return j is List ? {'rows': j} : j as Map<String, dynamic>;
   }
 
+  Future<void>? _signing;
+
   /// 익명 계정. 처음 한 번 만들고 다음부터는 같은 계정을 쓴다.
-  Future<void> _signIn() async {
+  /// 랭킹과 플레이 기록이 동시에 불러도 계정이 두 개 생기지 않게 한 번만 돈다.
+  Future<void> _signIn() =>
+      _signing ??= _doSignIn().whenComplete(() => _signing = null);
+
+  /// 내 익명 번호.
+  Future<String> account() async {
+    await _signIn();
+    return _uid!;
+  }
+
+  /// 로그인한 채로 Firestore 문서 주소를 부른다 ([method]는 POST · PATCH · DELETE).
+  Future<Map<String, dynamic>> call(
+      String method, String path, Object body) async {
+    await _signIn();
+    return _post(_docs(path), body, auth: true, method: method);
+  }
+
+  Future<void> _doSignIn() async {
     if (_idToken != null && DateTime.now().isBefore(_expires)) return;
     Map<String, dynamic> j;
     if (_refresh != null) {
