@@ -1,7 +1,7 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{db}/documents {
-    // 오늘의 판 순위: 누구나 보고, 자기 점수를 회차마다 한 번만 올린다. 고치거나 지울 수 없다.
+    // 오늘의 판 순위: 누구나 보고, 자기 점수를 회차마다 한 번만 올린다. 고칠 수 없고, 자기 것만 지울 수 있다.
     match /daily/{day}/scores/{uid} {
       allow read: if true;
       allow create: if request.auth != null
@@ -20,7 +20,20 @@ service cloud.firestore {
         // 1회차 = 2026-12-23. 시간대 차이를 감안해 앞뒤 하루까지만.
         && int(day) >= int((request.time.toMillis() - 1797984000000) / 86400000)
         && int(day) <= int((request.time.toMillis() - 1797984000000) / 86400000) + 2;
-      allow update, delete: if false;
+      allow update: if false;
+      allow delete: if request.auth != null && request.auth.uid == uid;
+    }
+    // 닉네임 신고: 쓰기만 되고 콘솔에서만 본다. 한 사람이 같은 기록을 한 번만.
+    match /reports/{id} {
+      allow create: if request.auth != null
+        && request.resource.data.keys().hasOnly(['day', 'target', 'name'])
+        && request.resource.data.keys().hasAll(['day', 'target', 'name'])
+        && request.resource.data.day is int
+        && request.resource.data.target is string
+        && request.resource.data.target.size() <= 128
+        && request.resource.data.name is string
+        && request.resource.data.name.size() <= 10
+        && id == string(request.resource.data.day) + '_' + request.resource.data.target + '_' + request.auth.uid;
     }
     // 플레이 기록: 자기 기록만 쓰고 지운다. 남의 기록은 admins에 등록한 계정만 읽는다 (등록은 콘솔에서).
     match /plays/{id} {

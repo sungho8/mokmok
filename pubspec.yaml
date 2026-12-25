@@ -1,7 +1,7 @@
 name: mokmok
 description: "목목(MokMok) - 오목 퍼즐 로그라이크 프로토타입"
 publish_to: 'none'
-version: 0.1.0+1
+version: 1.0.0+1
 
 environment:
   sdk: ^3.5.0
@@ -15,6 +15,7 @@ dependencies:
   http: ^1.7.0
   share_plus: ^13.3.1
   shared_preferences: ^2.3.2
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
@@ -24,6 +25,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/sfx/
+    - assets/fonts/LICENSE-pretendard.txt
   fonts:
     - family: Pretendard
       fonts:

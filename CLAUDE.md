@@ -157,6 +157,13 @@
 - '한 판 더' = 판이 끝나고 10분 안에 다음 판을 시작. `?stage=`·`?settle=`로 연 판은 남기지 않는다.
 - 규칙 배포: `firebase deploy --only firestore:rules` (웹 배포보다 먼저).
 
+## iOS 출시 준비 (2026-12-26)
+- 버전 1.0.0. 아이폰 전용(`TARGETED_DEVICE_FAMILY = 1`, 아이패드에서는 확대 모드로 실행), 세로 고정, `ITSAppUsesNonExemptEncryption = false`.
+- 빌드: `tool/build_ios.sh <빌드번호>` (랭킹 키를 Firebase에서 읽어 넣음. 그냥 `flutter build ipa`로 만들면 랭킹이 꺼진 앱이 된다). 서명 없이 확인만: `tool/build_ios.sh sim`.
+- **수집하는 정보가 바뀌면 네 곳을 같이 고칠 것**: `ios/Runner/PrivacyInfo.xcprivacy` · `web/privacy.html`(한·영) · App Store Connect 개인정보 항목 · 앱 안 안내 문구.
+- 심사 대비: 닉네임 거르기(`core/bad_words.dart`), 순위표 줄의 ⋮로 신고(Firestore `reports`, 콘솔에서 확인)·숨기기, '내 기록' 아래 처리방침·문의·서버 기록 모두 삭제(`widgets/app_info.dart`, 익명 계정까지). 삭제·신고는 규칙을 배포해야(`firebase deploy --only firestore:rules`) 동작한다.
+- 스크린샷: `flutter test tool/store --update-goldens --dart-define=SHOT_LANG=ko` → `tool/store/out/`. 화면이 바뀌면 다시 만든다.
+
 ## 진행 상태 (2026-12-02, 회사 맥 워크트리 → main 병합)
 - 30스테이지(이 맥 워크트리)와 집 PC의 '결과 화면 → 끝 패널 합치기'를 병합. 충돌은 run/scoring(30스테이지 쪽 유지), main.dart(`kResultMinH` 삭제), `run_end_screen.dart` 삭제로 정리. analyze 0, 테스트 99개 통과.
 - (그때) 이 맥은 Flutter 3.44.9, 집 PC는 3.50.1. 2026-12-23부터 `.fvmrc`로 3.44.9 고정 — 집 PC는 `fvm install` 필요.

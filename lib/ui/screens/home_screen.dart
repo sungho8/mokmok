@@ -10,6 +10,7 @@ import '../../core/run.dart';
 import '../../game_controller.dart';
 import '../../services/sfx.dart';
 import '../theme.dart';
+import '../widgets/app_info.dart';
 import '../widgets/common.dart';
 import '../widgets/daily_views.dart';
 import '../widgets/mok_character.dart';
@@ -800,6 +801,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           },
           child: Text(L('플레이 기록 보기', 'Play history'),
               style: ts(15, w: FontWeight.w800, c: C.primaryInk))),
+      const AppInfo(),
     ]);
   }
 

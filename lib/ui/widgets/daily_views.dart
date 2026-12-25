@@ -10,6 +10,7 @@ import '../../services/sfx.dart';
 import '../../services/share_service.dart';
 import '../../services/storage.dart';
 import '../theme.dart';
+import 'app_info.dart';
 import 'common.dart';
 import 'mok_character.dart';
 
@@ -298,6 +299,12 @@ class _RankPanelState extends State<RankPanel> {
         _board = await s.board(widget.day, myScore: widget.score);
       });
 
+  /// 신고하거나 숨긴 뒤 순위표를 다시 그린다. 신고가 실패해도 숨기기는 남는다.
+  Future<void> _moderate(RankEntry e, bool report) => _guard(() async {
+        await (report ? s.report(widget.day, e) : s.hide(e));
+        _board = await s.board(widget.day, myScore: widget.score);
+      });
+
   void _join() {
     final bad = RankService.checkName(_name.text);
     setState(() => _hint = switch (bad) {
@@ -305,6 +312,8 @@ class _RankPanelState extends State<RankPanel> {
           NameProblem.length => L('2~10글자로 적어 주세요', 'Use 2–10 characters'),
           NameProblem.letters =>
             L('글자와 숫자만 쓸 수 있어요', 'Letters and numbers only'),
+          NameProblem.word =>
+            L('쓸 수 없는 말이 들어 있어요', 'Please choose another name'),
         });
     if (bad != null) return;
     FocusScope.of(context).unfocus();
@@ -398,7 +407,17 @@ class _RankPanelState extends State<RankPanel> {
                 w: FontWeight.w400,
                 h: 1.4,
                 c: _hint == null ? _soft : C.rival)),
-        const SizedBox(height: 10),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+              style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero, minimumSize: const Size(44, 36)),
+              onPressed: () => openPage(kPrivacyUrl),
+              child: Text(L('개인정보처리방침', 'Privacy policy'),
+                  style: ts(12, c: _soft)
+                      .copyWith(decoration: TextDecoration.underline))),
+        ),
+        const SizedBox(height: 4),
       ];
 
   Widget _row(int n, RankEntry e) => Container(
@@ -414,15 +433,35 @@ class _RankPanelState extends State<RankPanel> {
                   style:
                       ts(15, w: FontWeight.w800, c: n <= 3 ? C.gold : _soft))),
           Expanded(
-              child: Text(e.name,
+              child: Text(e.hidden ? L('숨긴 닉네임', 'Hidden name') : e.name,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: ts(15, c: _fg))),
+                  style: ts(15, c: e.hidden ? _soft : _fg))),
           StarRow(e.stars,
               size: 14,
               off: widget.dark ? Colors.white24 : const Color(0xFFD1D5DB)),
           const SizedBox(width: 10),
           Text('${e.score}', style: ts(15, w: FontWeight.w800, c: _fg)),
+          // 내 줄과 이미 숨긴 줄에는 메뉴가 없다 (자리는 비워 숫자를 맞춘다).
+          SizedBox(
+            width: 32,
+            height: 24,
+            child: e.me || e.hidden
+                ? null
+                : PopupMenuButton<bool>(
+                    tooltip: L('신고·숨기기', 'Report or hide'),
+                    padding: EdgeInsets.zero,
+                    icon: Icon(Icons.more_vert_rounded, size: 18, color: _soft),
+                    onSelected: (report) => _moderate(e, report),
+                    itemBuilder: (_) => [
+                      PopupMenuItem(
+                          value: true, child: Text(L('닉네임 신고', 'Report name'))),
+                      PopupMenuItem(
+                          value: false,
+                          child: Text(L('이 사용자 숨기기', 'Hide this player'))),
+                    ],
+                  ),
+          ),
         ]),
       );
 }
@@ -523,7 +562,7 @@ Future<void> showDailyResult(BuildContext context, GameController c) =>
       context: context,
       backgroundColor: C.bg,
       isScrollControlled: true,
-      constraints: const BoxConstraints(maxWidth: 430),
+      constraints: const BoxConstraints(maxWidth: 480),
       shape: const RoundedRectangleBorder(
           borderRadius: BorderRadius.vertical(top: Radius.circular(26))),
       builder: (_) => _DailyResult(c),

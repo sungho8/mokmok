@@ -13,3 +13,4 @@ build/
 .firebase/
 firebase-debug.log
 tool/preview/out/
+tool/store/out/

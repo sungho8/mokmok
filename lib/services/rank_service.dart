@@ -5,13 +5,20 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../core/bad_words.dart';
+
 /// 순위표 한 줄.
 class RankEntry {
-  const RankEntry(this.name, this.score, this.stars, {this.me = false});
+  const RankEntry(this.name, this.score, this.stars,
+      {this.me = false, this.uid = '', this.hidden = false});
   final String name;
   final int score;
   final int stars;
   final bool me;
+  final String uid;
+
+  /// 이 기기에서 숨겼거나 거친 말이 든 닉네임. 등수는 그대로 두고 이름만 가린다.
+  final bool hidden;
 }
 
 /// 오늘의 판 순위. mine = 내 등수 (안 올렸으면 null).
@@ -52,6 +59,15 @@ class RankService extends ChangeNotifier {
   /// 마지막으로 점수를 올린 회차.
   int submittedDay = 0;
 
+  /// 점수를 올린 회차 전부 (지울 때 쓴다).
+  Set<int> _days = {};
+
+  /// 이 기기에서 숨긴 사용자.
+  Set<String> _hidden = {};
+
+  /// 서버에 지울 것이 있는지.
+  bool get hasAccount => _refresh != null;
+
   String? _uid, _idToken, _refresh;
   DateTime _expires = DateTime(0);
 
@@ -62,6 +78,12 @@ class RankService extends ChangeNotifier {
       submittedDay = p.getInt('rankDay') ?? 0;
       _uid = p.getString('rankUid');
       _refresh = p.getString('rankRefresh');
+      _hidden = {...?p.getStringList('rankHidden')};
+      // 회차 목록을 저장하기 전에 올린 기록은 1회차부터 모두 본다.
+      final days = p.getStringList('rankDays');
+      _days = days != null
+          ? {for (final d in days) int.parse(d)}
+          : {for (var d = 1; d <= submittedDay; d++) d};
     } catch (_) {}
   }
 
@@ -72,6 +94,7 @@ class RankService extends ChangeNotifier {
     if (!RegExp(r'^[0-9A-Za-z가-힣ぁ-んァ-ヶー々一-龥 _]+$').hasMatch(n)) {
       return NameProblem.letters;
     }
+    if (hasBadWord(n)) return NameProblem.word;
     return null;
   }
 
@@ -173,9 +196,66 @@ class RankService extends ChangeNotifier {
     }
     this.name = name.trim();
     submittedDay = day;
+    _days.add(day);
     final p = await SharedPreferences.getInstance();
     await p.setString('rankName', this.name!);
     await p.setInt('rankDay', day);
+    await p.setStringList('rankDays', [for (final d in _days) '$d']);
+    notifyListeners();
+  }
+
+  /// 닉네임 신고. 콘솔의 reports에 쌓이고, 이 기기에서는 바로 숨긴다.
+  Future<void> report(int day, RankEntry e) async {
+    await hide(e);
+    await _signIn();
+    try {
+      await _post(
+          _docs('/reports', {'documentId': '${day}_${e.uid}_$_uid'}),
+          {
+            'fields': {
+              'day': {'integerValue': '$day'},
+              'target': {'stringValue': e.uid},
+              'name': {'stringValue': e.name},
+            }
+          },
+          auth: true);
+    } on RankException catch (x) {
+      if (x.status != 409) rethrow; // 409 = 이미 신고함
+    }
+  }
+
+  Future<void> hide(RankEntry e) async {
+    _hidden.add(e.uid);
+    final p = await SharedPreferences.getInstance();
+    await p.setStringList('rankHidden', _hidden.toList());
+  }
+
+  /// 서버에 올린 내 점수를 모두 지우고 익명 계정까지 없앤다.
+  /// 플레이 기록은 PlayLog.deleteSent()로 먼저 지운다 (계정이 없으면 못 지운다).
+  /// 도중에 실패하면 계정이 남아 있어 다시 시도할 수 있다.
+  Future<void> deleteMine() async {
+    if (_refresh == null) return;
+    await _signIn();
+    for (final d in _days) {
+      await call('DELETE', '/daily/$d/scores/$_uid', const {});
+    }
+    await _post(
+        Uri.https('identitytoolkit.googleapis.com', '/v1/accounts:delete',
+            {'key': _key}),
+        {'idToken': _idToken!});
+    name = _uid = _idToken = _refresh = null;
+    submittedDay = 0;
+    _days = {};
+    final p = await SharedPreferences.getInstance();
+    for (final k in [
+      'rankName',
+      'rankDay',
+      'rankDays',
+      'rankUid',
+      'rankRefresh'
+    ]) {
+      await p.remove(k);
+    }
     notifyListeners();
   }
 
@@ -210,9 +290,12 @@ class RankService extends ChangeNotifier {
     final f = d['fields'] as Map<String, dynamic>;
     int n(String k) =>
         int.tryParse('${(f[k] as Map?)?['integerValue'] ?? 0}') ?? 0;
-    return RankEntry(
-        '${(f['name'] as Map?)?['stringValue'] ?? ''}', n('score'), n('stars'),
-        me: _uid != null && '${d['name']}'.endsWith('/$_uid'));
+    final name = '${(f['name'] as Map?)?['stringValue'] ?? ''}';
+    final uid = '${d['name']}'.split('/').last;
+    return RankEntry(name, n('score'), n('stars'),
+        me: uid == _uid,
+        uid: uid,
+        hidden: _hidden.contains(uid) || hasBadWord(name));
   }
 
   Future<int> _count(int day, {int? above}) async {
@@ -241,7 +324,7 @@ class RankService extends ChangeNotifier {
   }
 }
 
-enum NameProblem { length, letters }
+enum NameProblem { length, letters, word }
 
 class RankException implements Exception {
   RankException(this.status);
