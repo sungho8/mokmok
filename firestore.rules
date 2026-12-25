@@ -64,35 +64,6 @@ service cloud.firestore {
         && valid(request.resource.data);
       allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
     }
-    // 플레이 기록: 자기 기록만 쓰고 지운다. 남의 기록은 admins에 등록한 계정만 읽는다 (등록은 콘솔에서).
-    match /plays/{id} {
-      function num(k, hi) {
-        let v = request.resource.data[k];
-        return v is int && v >= 0 && v <= hi;
-      }
-      function valid(d) {
-        return d.keys().hasOnly(['uid', 'at', 'mode', 'stage', 'target', 'day', 'seen', 'doneAt', 'end',
-            'turns', 'playMs', 'rivalMs', 'settleMs', 'settle', 'score', 'stars', 'next'])
-          && d.keys().size() == 17
-          && d.mode in ['stage', 'daily', 'practice']
-          && d.end in ['open', 'quit', 'done']
-          && d.settle in ['', 'seen', 'skip']
-          && d.next in ['', 'next', 'retry', 'home']
-          && d.score is int && d.score >= -1000000 && d.score <= 100000000
-          && num('at', 9999999999999) && num('seen', 9999999999999) && num('doneAt', 9999999999999)
-          && num('stage', 999) && num('target', 100000000) && num('day', 99999)
-          && num('turns', 999) && num('stars', 3)
-          && num('playMs', 999999999) && num('rivalMs', 999999999) && num('settleMs', 999999999);
-      }
-      allow read: if request.auth != null
-        && (resource.data.uid == request.auth.uid
-          || exists(/databases/$(db)/documents/admins/$(request.auth.uid)));
-      allow create, update: if request.auth != null
-        && request.resource.data.uid == request.auth.uid
-        && id == request.auth.uid + '_' + string(request.resource.data.at)
-        && valid(request.resource.data);
-      allow delete: if request.auth != null && resource.data.uid == request.auth.uid;
-    }
     match /{document=**} {
       allow read, write: if false;
     }
