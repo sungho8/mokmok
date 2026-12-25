@@ -14,6 +14,7 @@ import '../widgets/common.dart';
 import '../widgets/daily_views.dart';
 import '../widgets/mok_character.dart';
 import '../widgets/stage_map.dart';
+import 'plays_screen.dart';
 
 /// 홈 = 스테이지 지도. 아래에서 위로 이어진 길을 따라 한 스테이지씩 올라간다.
 /// 지도만 스크롤되고 기록·설정·도전 버튼은 위에 떠 있다.
@@ -66,6 +67,11 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
     _from = c.mapSeen.clamp(0, _current);
     _arrived = _from == _current;
     c.mapSeen = _current;
+    if (c.plays.shouldAsk && !c.testMode) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) askPlayConsent(context, c.plays);
+      });
+    }
     if (!_arrived) {
       _walkTimer = Timer(const Duration(milliseconds: 520), () async {
         if (!mounted) return;
@@ -786,6 +792,15 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
           '${p.pool.length} / ${p.totalStoneKinds}'),
       _row(Icons.replay_rounded, C.muted, L('통과한 판', 'Runs cleared'),
           '${p.runsCleared} / ${p.runsFinished}'),
+      const SizedBox(height: 6),
+      TextButton(
+          onPressed: () {
+            Navigator.of(context).pop();
+            Fx.I.play(Snd.tap);
+            c.openPlays();
+          },
+          child: Text(L('플레이 기록 보기', 'Play history'),
+              style: ts(15, w: FontWeight.w800, c: C.primaryInk))),
     ]);
   }
 

@@ -12,10 +12,11 @@ import 'core/rival_ai.dart';
 import 'core/run.dart';
 import 'core/scoring.dart';
 import 'core/stones.dart';
+import 'services/play_log.dart';
 import 'services/sfx.dart';
 import 'services/storage.dart';
 
-enum Screen { home, collection, tutorial, intro, game, settlement }
+enum Screen { home, collection, plays, tutorial, intro, game, settlement }
 
 /// 어떤 판인지. practice = 이미 끝낸 오늘의 판을 연습으로 다시 두는 것 (기록 안 함).
 enum PlayMode { stage, daily, practice }
@@ -28,8 +29,9 @@ const kRivalNextMs = 620;
 const kRivalEndMs = 260;
 
 class GameController extends ChangeNotifier {
-  GameController(this.progress, {DateTime Function()? now})
+  GameController(this.progress, {DateTime Function()? now, PlayLog? plays})
       : _now = now ?? DateTime.now,
+        plays = plays ?? PlayLog.I,
         mapSeen = progress.maxCleared {
     // 테스트용: 주소 뒤에 ?stage=2 를 붙이면 모든 스테이지가 열리고 그 스테이지를 바로 고른다.
     // 앱 빌드에서는 --dart-define=STAGE=5.
@@ -47,6 +49,12 @@ class GameController extends ChangeNotifier {
     if (demo != null) {
       testMode = true;
       demoSettlement(fail: demo == 'fail');
+    }
+    // 개발자용: 웹 주소 ?plays=1 (앱은 --dart-define=PLAYS=1) 이면 모두의 플레이 기록부터.
+    const playsDefine = String.fromEnvironment('PLAYS');
+    if ((Uri.base.queryParameters['plays'] ?? playsDefine).isNotEmpty) {
+      playsAdmin = true;
+      screen = Screen.plays;
     }
   }
 
@@ -88,6 +96,12 @@ class GameController extends ChangeNotifier {
 
   final Progress progress;
   final DateTime Function() _now;
+
+  /// 플레이 기록. 테스트용으로 연 판(testMode)은 남기지 않는다.
+  final PlayLog plays;
+
+  /// 플레이 기록 화면에서 모두의 기록도 보여 줄지.
+  bool playsAdmin = false;
 
   PlayMode mode = PlayMode.stage;
 
@@ -300,15 +314,28 @@ class GameController extends ChangeNotifier {
     (_afterTutorial ?? goHome)();
   }
 
-  void retry() => isDaily ? startDaily() : startStage(run!.stageIndex);
+  void retry() {
+    plays.leave('retry');
+    isDaily ? startDaily() : startStage(run!.stageIndex);
+  }
 
-  void nextStage() =>
-      startStage(min(run!.stageIndex + 1, stageDefs.length - 1));
+  void nextStage() {
+    plays.leave('next');
+    startStage(min(run!.stageIndex + 1, stageDefs.length - 1));
+  }
 
   void beginStage() {
     stage = run!.startStage();
     busy = false;
     screen = Screen.game;
+    if (!testMode) {
+      plays.begin(
+          mode: mode.name,
+          stage: run!.stageIndex + 1,
+          target: stage!.target,
+          day: puzzle?.day ?? 0,
+          resume: mode == PlayMode.daily && dailyStarted);
+    }
     if (mode == PlayMode.daily) {
       if (progress.dailyLogDay == puzzle!.day && progress.dailyLog.isNotEmpty) {
         _resumeDaily();
@@ -405,7 +432,13 @@ class GameController extends ChangeNotifier {
     notifyListeners();
   }
 
+  void openPlays() {
+    screen = Screen.plays;
+    notifyListeners();
+  }
+
   void goHome() {
+    plays.leave('home');
     relicOffer = null;
     screen = Screen.home;
     notifyListeners();
@@ -455,6 +488,7 @@ class GameController extends ChangeNotifier {
     if (out == null) return;
     if (picked != null && !_replaying) progress.useStone(picked);
     _log('p$i');
+    if (!_replaying) plays.turn(s.turn);
     s.lastRival = [];
     lastRelic = null;
     if (!_replaying) {
@@ -487,6 +521,7 @@ class GameController extends ChangeNotifier {
     if (!out.turnDone) return;
 
     busy = true;
+    plays.rival(true);
     rivalTurnId++;
     rivalResting = s.truce >= s.def.rivalPerTurn;
     notifyListeners();
@@ -513,6 +548,7 @@ class GameController extends ChangeNotifier {
     }
     s.turn++;
     busy = false;
+    plays.rival(false);
     if (s.board.isFull) {
       notifyListeners();
       await _finishRound();
@@ -644,6 +680,7 @@ class GameController extends ChangeNotifier {
     }
     busy = false;
     _commitResult();
+    plays.finish(score: result!.total, stars: lastStars);
     screen = Screen.settlement;
     notifyListeners();
   }

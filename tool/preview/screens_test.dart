@@ -9,6 +9,7 @@ import 'package:mokmok/core/run.dart';
 import 'package:mokmok/core/stones.dart';
 import 'package:mokmok/game_controller.dart';
 import 'package:mokmok/main.dart';
+import 'package:mokmok/services/play_log.dart';
 import 'package:mokmok/services/rank_service.dart';
 import 'package:mokmok/services/storage.dart';
 import 'package:mokmok/ui/theme.dart';
@@ -161,6 +162,38 @@ void main() {
         find.byType(MaterialApp), matchesGoldenFile('out/relic_card.png'));
   });
   testWidgets('intro_50', (t) => shot(t, 'intro_50', (c) => c.startStage(49)));
+  testWidgets('플레이 기록', (t) async {
+    final log = PlayLog(server: RankService(apiKey: 'k'))..consent = true;
+    PlayRecord rec(int minAgo, int stage, int sec, PlayEnd end) => PlayRecord(
+        at: log.now - minAgo * 60000, mode: 'stage', stage: stage, target: 150)
+      ..seen = log.now - minAgo * 60000 + sec * 1000
+      ..doneAt = end == PlayEnd.done ? log.now - minAgo * 60000 + sec * 1000 : 0
+      ..end = end
+      ..turns = sec ~/ 9
+      ..playMs = sec * 1000
+      ..rivalMs = sec * 90
+      ..settleMs = end == PlayEnd.done ? 11000 : 0
+      ..settle = end != PlayEnd.done
+          ? ''
+          : stage.isOdd
+              ? 'seen'
+              : 'skip'
+      ..next = end == PlayEnd.done ? 'next' : ''
+      ..score = 180
+      ..stars = 1;
+    log.records.addAll([
+      rec(90, 1, 182, PlayEnd.done),
+      rec(86, 2, 215, PlayEnd.done),
+      rec(81, 3, 71, PlayEnd.quit),
+      rec(79, 3, 254, PlayEnd.done),
+      rec(30, 4, 130, PlayEnd.open),
+    ]);
+    PlayLog.I = log;
+    addTearDown(() => PlayLog.I = PlayLog());
+    await shot(t, 'plays', (c) => c.openPlays());
+    log.consent = null;
+    await shot(t, 'plays_ask', (_) {});
+  });
   testWidgets('sheet', (t) async {
     t.view.physicalSize = const Size(1760, 3000);
     t.view.devicePixelRatio = 2;
