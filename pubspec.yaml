@@ -24,6 +24,7 @@ flutter:
   uses-material-design: true
   assets:
     - assets/sfx/
+    - assets/music/
   fonts:
     - family: Pretendard
       fonts:

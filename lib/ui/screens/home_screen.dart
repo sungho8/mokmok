@@ -135,6 +135,7 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
       _afterTutorial(() => c.startStage(i));
       return;
     }
+    Fx.I.play(Snd.deny, volume: 0.7);
     Fx.I.buzz(Buzz.light);
     _toastTimer?.cancel();
     final eul = const {2, 4, 5, 9}.contains(i % 10) ? '를' : '을';
@@ -542,6 +543,12 @@ class _HomeScreenState extends State<HomeScreen> with TickerProviderStateMixin {
               Fx.I.sound ? L('소리 끄기', 'Sound off') : L('소리 켜기', 'Sound on'),
               Fx.I.toggleSound,
               on: Fx.I.sound),
+          const SizedBox(height: 10),
+          _round(
+              Fx.I.music ? Icons.music_note_rounded : Icons.music_off_rounded,
+              Fx.I.music ? L('음악 끄기', 'Music off') : L('음악 켜기', 'Music on'),
+              Fx.I.toggleMusic,
+              on: Fx.I.music),
           const SizedBox(height: 10),
           _round(
               Fx.I.haptics ? Icons.vibration_rounded : Icons.mobile_off_rounded,

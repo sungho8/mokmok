@@ -5,7 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// 효과음 이름 (assets/sfx/<이름>.wav, Kenney CC0 음원을 tool/import_sfx.sh 로 변환).
+import 'music.dart';
+
+/// 효과음 이름 (assets/sfx/<이름>.wav).
+/// 아래쪽 11개는 tool/music/compose.py, 나머지는 Kenney CC0 음원을 tool/import_sfx.sh 로 변환.
 abstract final class Snd {
   static const tap = 'tap';
   static const place = 'place';
@@ -22,6 +25,23 @@ abstract final class Snd {
   static const pick = 'pick';
   static const reroll = 'reroll';
   static const bomb = 'bomb';
+
+  /// 라이벌 돌이 내 돌로 · 라이벌 줄을 막음.
+  static const flip = 'flip';
+  static const guard = 'guard';
+
+  /// 판 규칙: 이끼 · 물살 · 녹는 얼음 · 습격.
+  static const moss = 'moss';
+  static const tide = 'tide';
+  static const melt = 'melt';
+  static const raid = 'raid';
+
+  /// 스테이지 시작 (보스는 따로) · 급수 상승 · 새 돌 해금 · 아직 안 됨.
+  static const start = 'start';
+  static const bossIn = 'boss_in';
+  static const rankup = 'rankup';
+  static const unlock = 'unlock';
+  static const deny = 'deny';
 
   /// 줄 소리 12단계 (펜타토닉으로 한 단계씩 올라감).
   static const lineSteps = 12;
@@ -44,6 +64,17 @@ abstract final class Snd {
         pick,
         reroll,
         bomb,
+        flip,
+        guard,
+        moss,
+        tide,
+        melt,
+        raid,
+        start,
+        bossIn,
+        rankup,
+        unlock,
+        deny,
         for (var i = 0; i < lineSteps; i++) line(i),
         for (var i = 0; i < 3; i++) star(i),
       ];
@@ -51,7 +82,7 @@ abstract final class Snd {
 
 enum Buzz { tick, light, medium, heavy }
 
-/// 소리·진동. 설정(켜기/끄기)은 기기에 저장된다.
+/// 효과음·음악·진동. 설정(켜기/끄기)은 기기에 저장된다.
 /// 재생이 실패해도 게임은 그대로 진행되도록 오류는 삼킨다.
 class Fx extends ChangeNotifier {
   Fx._();
@@ -59,6 +90,7 @@ class Fx extends ChangeNotifier {
 
   bool sound = true;
   bool haptics = true;
+  bool get music => Music.I.on;
 
   final Map<String, AudioPool> _pools = {};
   SharedPreferences? _prefs;
@@ -69,6 +101,7 @@ class Fx extends ChangeNotifier {
       _prefs = await SharedPreferences.getInstance();
       sound = _prefs?.getBool('fx.sound') ?? true;
       haptics = _prefs?.getBool('fx.haptics') ?? true;
+      Music.I.on = _prefs?.getBool('fx.music') ?? true;
       notifyListeners();
     } catch (_) {}
     try {
@@ -84,6 +117,8 @@ class Fx extends ChangeNotifier {
         ),
       ));
     } catch (_) {}
+    // 음악은 효과음을 다 불러올 때까지 기다리지 않는다.
+    unawaited(Music.I.init());
     for (final name in Snd.all) {
       try {
         _pools[name] = await AudioPool.create(
@@ -121,6 +156,13 @@ class Fx extends ChangeNotifier {
     sound = !sound;
     _prefs?.setBool('fx.sound', sound);
     if (sound) play(Snd.tap);
+    notifyListeners();
+  }
+
+  void toggleMusic() {
+    Music.I.setOn(!music);
+    _prefs?.setBool('fx.music', music);
+    play(Snd.tap);
     notifyListeners();
   }
 

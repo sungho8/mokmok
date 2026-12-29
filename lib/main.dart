@@ -3,6 +3,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 
 import 'game_controller.dart';
 import 'core/lang.dart';
+import 'services/music.dart';
 import 'services/play_log.dart';
 import 'services/rank_service.dart';
 import 'services/sfx.dart';
@@ -24,10 +25,30 @@ Future<void> main() async {
   final progress = await Progress.load();
   await RankService.I.load();
   await PlayLog.I.load();
-  AppLifecycleListener(onHide: PlayLog.I.hide, onShow: PlayLog.I.show);
+  AppLifecycleListener(onHide: () {
+    PlayLog.I.hide();
+    Music.I.hide();
+  }, onShow: () {
+    PlayLog.I.show();
+    Music.I.show();
+  });
   // 효과음은 백그라운드로 불러옴 (기다리지 않음).
   Fx.I.init();
-  runApp(MokMokApp(controller: GameController(progress)));
+  final controller = GameController(progress);
+  // 화면이 바뀔 때만 곡을 고른다 (정산 끝의 음악은 정산 화면이 켠다).
+  Screen? last;
+  void pickTrack() {
+    if (controller.screen == last) return;
+    last = controller.screen;
+    Music.I.play(controller.track);
+  }
+
+  controller.addListener(pickTrack);
+  pickTrack();
+  runApp(Listener(
+    onPointerUp: (_) => Music.I.wake(),
+    child: MokMokApp(controller: controller),
+  ));
 }
 
 class MokMokApp extends StatelessWidget {

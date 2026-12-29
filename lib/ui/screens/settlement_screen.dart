@@ -9,6 +9,7 @@ import '../../core/run.dart';
 import '../../core/scoring.dart';
 import '../../core/stones.dart';
 import '../../game_controller.dart';
+import '../../services/music.dart';
 import '../../services/sfx.dart';
 import '../theme.dart';
 import '../widgets/board_view.dart';
@@ -461,6 +462,7 @@ class _SettlementScreenState extends State<SettlementScreen>
       if (!passed) {
         Fx.I.play(Snd.fail);
         Fx.I.buzz(Buzz.medium);
+        await _news(g, 700);
         return;
       }
       Fx.I.buzz(Buzz.heavy);
@@ -474,7 +476,23 @@ class _SettlementScreenState extends State<SettlementScreen>
           Fx.I.buzz(Buzz.medium);
         }
       }
+      await _news(g, 550);
     }();
+  }
+
+  /// 별(또는 실패 소리) 다음: 승급·해금 소리, 그리고 홈 음악이 돌아온다.
+  Future<void> _news(int g, int wait) async {
+    await Future<void>.delayed(Duration(milliseconds: wait));
+    if (!mounted || g != _gen) return;
+    if (widget.c.rankedUp) {
+      Fx.I.play(Snd.rankup);
+      Fx.I.buzz(Buzz.heavy);
+    } else if (widget.c.newlyUnlocked.isNotEmpty) {
+      Fx.I.play(Snd.unlock, volume: 0.8);
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 1500));
+    if (!mounted || g != _gen) return;
+    Music.I.play(Track.home);
   }
 
   int _simulateMaxCombo() {
@@ -492,6 +510,7 @@ class _SettlementScreenState extends State<SettlementScreen>
 
   void _replay() {
     _gen++;
+    Music.I.play(null);
     for (final a in [sweep, counter, shake, flash, fly, goalFx, confetti]) {
       a.value = 0;
     }

@@ -152,7 +152,7 @@ class PopIn extends StatelessWidget {
   }
 }
 
-/// 소리 · 진동 켜고 끄기 (홈, 일시정지에서 사용).
+/// 소리 · 음악 · 진동 켜고 끄기 (홈, 일시정지에서 사용).
 class FxToggles extends StatelessWidget {
   const FxToggles({super.key});
 
@@ -166,6 +166,12 @@ class FxToggles extends StatelessWidget {
             Fx.I.sound ? L('소리 끄기', 'Sound off') : L('소리 켜기', 'Sound on'),
             Fx.I.sound,
             Fx.I.toggleSound),
+        const SizedBox(width: 8),
+        _btn(
+            Fx.I.music ? Icons.music_note_rounded : Icons.music_off_rounded,
+            Fx.I.music ? L('음악 끄기', 'Music off') : L('음악 켜기', 'Music on'),
+            Fx.I.music,
+            Fx.I.toggleMusic),
         const SizedBox(width: 8),
         _btn(
             Fx.I.haptics ? Icons.vibration_rounded : Icons.mobile_off_rounded,

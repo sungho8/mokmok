@@ -12,6 +12,7 @@ import 'core/rival_ai.dart';
 import 'core/run.dart';
 import 'core/scoring.dart';
 import 'core/stones.dart';
+import 'services/music.dart';
 import 'services/play_log.dart';
 import 'services/sfx.dart';
 import 'services/storage.dart';
@@ -126,6 +127,16 @@ class GameController extends ChangeNotifier {
   bool _replaying = false;
 
   Screen screen = Screen.home;
+
+  /// 보스 스테이지인지 (오늘의 판은 보스로 치지 않는다).
+  bool get isBoss => !isDaily && (stage?.def.boss ?? false);
+
+  /// 지금 화면의 배경음악. 정산은 점수 소리가 주인공이라 조용히.
+  Track? get track => switch (screen) {
+        Screen.game => isBoss ? Track.boss : Track.game,
+        Screen.settlement => null,
+        _ => Track.home,
+      };
   bool testMode = false;
 
   /// 홈 지도에서 내 돌이 마지막으로 서 있던 스테이지 (새로 깨면 여기서부터 걸어간다).
@@ -542,7 +553,13 @@ class GameController extends ChangeNotifier {
     final finished = s.turn;
     if (run!.endTurn(s).isNotEmpty) {
       await _pause(260);
-      _play(Snd.place);
+      _play(switch (s.event) {
+        StageRule.moss => Snd.moss,
+        StageRule.tide => Snd.tide,
+        StageRule.melt => Snd.melt,
+        StageRule.raid => Snd.raid,
+        _ => Snd.place,
+      });
       _buzz(Buzz.light);
       notifyListeners();
     }
@@ -632,7 +649,12 @@ class GameController extends ChangeNotifier {
   /// 돌이 판에 닿는 순간의 소리. 새 줄이 생기면 그 줄 점수만큼 높은 음.
   void _impactFx(RoundResult before, {required bool bomb}) {
     final best = _newLineScore(before.mine, live.mine);
-    if (bomb) {
+    final fx = moveFx;
+    // 효과마다 다른 소리: 빼앗음 · 부숨 · 칸만 바뀜.
+    if (bomb && fx != null && fx.struck.isEmpty) {
+      _play(fx.flipped.isNotEmpty ? Snd.flip : Snd.pick);
+      _buzz(fx.flipped.isNotEmpty ? Buzz.medium : Buzz.light);
+    } else if (bomb) {
       _play(Snd.bomb);
       _buzz(Buzz.heavy);
     }
@@ -642,7 +664,9 @@ class GameController extends ChangeNotifier {
       _play(Snd.line(step));
       _buzz(best >= 15 ? Buzz.medium : Buzz.light);
     } else if (!bomb) {
-      _buzz(moveFx?.blocked.isNotEmpty ?? false ? Buzz.light : Buzz.tick);
+      final blocked = fx?.blocked.isNotEmpty ?? false;
+      if (blocked) _play(Snd.guard, volume: 0.8);
+      _buzz(blocked ? Buzz.light : Buzz.tick);
     }
   }
 
