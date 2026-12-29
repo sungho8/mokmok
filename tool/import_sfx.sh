@@ -32,7 +32,7 @@ conv impactBell_heavy_001 big 0 -2
 conv impactBell_heavy_001 epic -5
 conv impactSoft_heavy_001 minus 0 -2
 conv confirmation_002 bonus
-conv confirmation_004 goal
+conv confirmation_004 goal -2
 conv minimize_006 fail
 conv cards-pack-open-1 relic 0 -3
 conv chips-stack-1 pick 0 -2
@@ -40,11 +40,13 @@ conv card-fan-1 reroll 0 -3
 conv impactPunch_heavy_001 bomb
 
 # 줄 소리 12단계: 유리 종소리를 펜타토닉으로 올림 (콤보마다 한 음씩)
-steps=(-7 -5 -3 0 2 5 7 9 12 14 17 19)
+# -1.48 = 배경음악(D장조, tool/music)과 음을 맞추는 값
+steps=(-8.48 -6.48 -4.48 -1.48 0.52 3.52 5.52 7.52 10.52 12.52 15.52 17.52)
 for i in {1..12}; do conv glass_001 line_$((i-1)) ${steps[$i]} -2; done
 
 # 별 3개: 화음 (도·미·솔)
 conv confirmation_002 star_0 0
 conv confirmation_002 star_1 4
 conv confirmation_002 star_2 7
+# flip·guard·moss·tide·melt·raid·start·boss_in·rankup·unlock·deny 는 tool/music/compose.py 가 만든다.
 echo "완료: $(ls $OUT/*.wav | wc -l)개"

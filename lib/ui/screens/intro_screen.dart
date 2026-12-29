@@ -58,7 +58,8 @@ class IntroScreen extends StatelessWidget {
         ),
         Padding(
           padding: const EdgeInsets.fromLTRB(20, 8, 20, 24),
-          child: _StartButton(onTap: c.beginStage),
+          child:
+              _StartButton(boss: def.boss && !c.isDaily, onTap: c.beginStage),
         ),
       ],
     );
@@ -352,8 +353,9 @@ class _Rise extends StatelessWidget {
 
 /// 숨 쉬듯 빛나는 시작 버튼.
 class _StartButton extends StatefulWidget {
-  const _StartButton({required this.onTap});
+  const _StartButton({required this.onTap, required this.boss});
   final VoidCallback onTap;
+  final bool boss;
 
   @override
   State<_StartButton> createState() => _StartButtonState();
@@ -396,8 +398,8 @@ class _StartButtonState extends State<_StartButton>
         child: InkWell(
           borderRadius: BorderRadius.circular(18),
           onTap: () {
-            Fx.I.play(Snd.tap);
-            Fx.I.buzz(Buzz.tick);
+            Fx.I.play(widget.boss ? Snd.bossIn : Snd.start);
+            Fx.I.buzz(widget.boss ? Buzz.medium : Buzz.tick);
             widget.onTap();
           },
           child: SizedBox(
